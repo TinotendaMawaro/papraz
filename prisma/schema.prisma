@@ -1,0 +1,120 @@
+// Papraz — Farm OS data model (TiDB / MySQL via Prisma)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider     = "mysql"
+  url          = env("DATABASE_URL")
+  relationMode = "prisma" // TiDB-friendly: referential integrity emulated by Prisma
+}
+
+enum Role {
+  MANAGER
+  CEO
+  VIEWER
+}
+
+enum Grp {
+  milking
+  dry
+  in_calf_heifer
+  bulling_heifer
+  heifer_u1
+  bull_calf
+  bull
+}
+
+enum Sex {
+  F
+  M
+}
+
+enum PdResult {
+  positive
+  negative
+}
+
+model Farm {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  users     User[]
+  animals   Animal[]
+  censuses  Census[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  role         Role     @default(VIEWER)
+  farmId       String
+  farm         Farm     @relation(fields: [farmId], references: [id])
+  createdAt    DateTime @default(now())
+
+  @@index([farmId])
+}
+
+model Animal {
+  id           String     @id @default(cuid())
+  tag          String
+  name         String?
+  group        Grp
+  sex          Sex        @default(F)
+  dob          DateTime?  @db.Date
+  damTag       String?
+  sire         String?
+  aiDate       DateTime?  @db.Date
+  calvingDate  DateTime?  @db.Date
+  milkYield    Float      @default(0)
+  dehorned     Boolean    @default(false)
+  dehornMethod String?
+  registered   Boolean    @default(false)
+  weaned       Boolean    @default(false)
+  placeOfBirth String?
+  farmId       String
+  farm         Farm       @relation(fields: [farmId], references: [id])
+  pd           PdRecord[]
+  events       Event[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([farmId, tag])
+  @@index([farmId])
+}
+
+model PdRecord {
+  id       String   @id @default(cuid())
+  animalId String
+  animal   Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  day      Int
+  result   PdResult
+  date     DateTime @db.Date
+
+  @@index([animalId])
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  animalId  String
+  animal    Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  type      String
+  note      String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([animalId])
+}
+
+model Census {
+  id          String   @id @default(cuid())
+  farmId      String
+  farm        Farm     @relation(fields: [farmId], references: [id])
+  period      String // "YYYY-M"
+  confirmedAt DateTime @default(now())
+
+  @@unique([farmId, period])
+  @@index([farmId])
+}

@@ -1,0 +1,1096 @@
+<title>Papraz</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: a single centered phone-width column (app shell) with sticky header + fixed bottom tab bar; views swap, detail pushes in from the right. */
+:root{
+  --bg:#eef2ea; --app:#f7f9f4; --surface:#ffffff; --surface-2:#eef1ea; --surface-3:#e4eade;
+  --fg:#131a14; --muted:#5d6c5f; --faint:#8b9a8d; --line:#dde4d8;
+  --primary:#1f6b3b; --primary-ink:#123f23; --primary-weak:#e3efe6; --on-primary:#ffffff;
+  --accent:#c98a2b; --accent-weak:#f6ecd8;
+  --good:#2e8b57; --good-weak:#e2f0e7;
+  --warn:#c17a16; --warn-weak:#f8ecd7;
+  --crit:#c23b2e; --crit-weak:#fae0dd;
+  --info:#2f6fb0; --info-weak:#e2ecf6;
+  --g-milk:#2f8fae; --g-dry:#9a7bd0; --g-incalf:#1f6b3b; --g-bulling:#5a9a3d; --g-u1:#c98a2b; --g-bcalf:#b4683b; --g-bull:#4a5568;
+  --shadow:0 1px 2px rgba(18,40,24,.06), 0 8px 24px -12px rgba(18,40,24,.18);
+  --shadow-lg:0 12px 40px -12px rgba(18,40,24,.35);
+  --r:18px; --r-sm:12px; --r-lg:26px;
+  --sans:'Inter',system-ui,-apple-system,sans-serif;
+  --display:'Space Grotesk','Inter',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#070b08; --app:#0e140f; --surface:#161e18; --surface-2:#1d261f; --surface-3:#273228;
+  --fg:#e9efe7; --muted:#9aab9c; --faint:#748676; --line:#28332a;
+  --primary:#53bd7e; --primary-ink:#bfe9cd; --primary-weak:#15271b; --on-primary:#06120a;
+  --accent:#e4b15a; --accent-weak:#2a2213;
+  --good:#53bd7e; --good-weak:#16281c;
+  --warn:#e0a442; --warn-weak:#2c2512;
+  --crit:#ef6b5e; --crit-weak:#2e1613;
+  --info:#5aa0e0; --info-weak:#122133;
+  --g-milk:#4bb6d6; --g-dry:#b49ae6; --g-incalf:#53bd7e; --g-bulling:#86c766; --g-u1:#e4b15a; --g-bcalf:#d98a5c; --g-bull:#8a97a8;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px -14px rgba(0,0,0,.7);
+  --shadow-lg:0 16px 50px -14px rgba(0,0,0,.8);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#070b08; --app:#0e140f; --surface:#161e18; --surface-2:#1d261f; --surface-3:#273228;
+  --fg:#e9efe7; --muted:#9aab9c; --faint:#748676; --line:#28332a;
+  --primary:#53bd7e; --primary-ink:#bfe9cd; --primary-weak:#15271b; --on-primary:#06120a;
+  --accent:#e4b15a; --accent-weak:#2a2213;
+  --good:#53bd7e; --good-weak:#16281c;
+  --warn:#e0a442; --warn-weak:#2c2512;
+  --crit:#ef6b5e; --crit-weak:#2e1613;
+  --info:#5aa0e0; --info-weak:#122133;
+  --g-milk:#4bb6d6; --g-dry:#b49ae6; --g-incalf:#53bd7e; --g-bulling:#86c766; --g-u1:#e4b15a; --g-bcalf:#d98a5c; --g-bull:#8a97a8;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px -14px rgba(0,0,0,.7);
+  --shadow-lg:0 16px 50px -14px rgba(0,0,0,.8);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased;
+  background-image:radial-gradient(1200px 600px at 50% -10%, color-mix(in srgb,var(--primary) 10%, transparent), transparent 60%);}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none}
+input,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+.tnum{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono)}
+
+/* ---- App shell ---- */
+.shell{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+.app{position:relative;width:100%;max-width:468px;height:100%;background:var(--app);display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:var(--shadow-lg)}
+@media (min-width:520px){
+  .shell{padding:22px}
+  .app{height:min(900px,100%);border-radius:34px;border:1px solid var(--line)}
+}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.scroll::-webkit-scrollbar{width:0}
+
+/* ---- Header ---- */
+.hdr{position:sticky;top:0;z-index:30;padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-left,0px)) 12px max(16px,env(safe-area-inset-right,0px));
+  background:color-mix(in srgb,var(--app) 86%, transparent);backdrop-filter:blur(14px);border-bottom:1px solid transparent;transition:border-color .2s}
+.hdr.scrolled{border-color:var(--line)}
+.hdr-row{display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,var(--primary),color-mix(in srgb,var(--primary) 55%, var(--accent)));
+  display:grid;place-items:center;color:var(--on-primary);box-shadow:var(--shadow);flex:none}
+.logo svg{width:20px;height:20px}
+.brand b{font-family:var(--display);font-size:19px;letter-spacing:.14em;text-transform:uppercase}
+.brand span{display:block;font-size:10px;color:var(--faint);letter-spacing:.18em;text-transform:uppercase;margin-top:-2px}
+.hdr-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.icon-btn{width:40px;height:40px;border-radius:13px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;position:relative;color:var(--fg);transition:transform .15s,background .15s}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn svg{width:19px;height:19px}
+.dot{position:absolute;top:7px;right:8px;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--crit);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid var(--surface)}
+
+.title-lg{font-size:26px;margin-top:14px;line-height:1.1}
+.sub{color:var(--muted);font-size:13px;margin-top:3px}
+
+/* page back header */
+.pagehdr{display:flex;align-items:center;gap:10px}
+.back{width:40px;height:40px;border-radius:13px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center}
+.back svg{width:20px;height:20px}
+
+/* ---- Content ---- */
+.view{padding:4px max(16px,env(safe-area-inset-left,0px)) 120px max(16px,env(safe-area-inset-right,0px))}
+.stack{display:flex;flex-direction:column;gap:16px}
+.rise{opacity:0;transform:translateY(12px);animation:rise .5s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes rise{to{opacity:1;transform:none}}
+
+/* ---- Cards ---- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.pad{padding:16px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;margin:2px 2px 10px}
+.sec-h h3{font-size:16px}
+.sec-h a{font-size:12.5px;color:var(--primary);font-weight:600}
+
+/* hero / herd ring */
+.hero{display:flex;gap:16px;align-items:center;padding:18px;background:
+   linear-gradient(135deg,color-mix(in srgb,var(--primary) 14%,var(--surface)),var(--surface));
+   border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%)}
+.ring{position:relative;width:104px;height:104px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .rc{transition:stroke-dashoffset 1.1s cubic-bezier(.2,.7,.3,1)}
+.ring-c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring-c b{font-family:var(--display);font-size:28px;line-height:1}
+.ring-c small{display:block;font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-top:2px}
+.hero-meta{flex:1;min-width:0}
+.hero-meta h2{font-size:17px}
+.hero-meta p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.mini-chip{font-size:11px;font-weight:600;padding:4px 9px;border-radius:20px;background:var(--surface-2);display:flex;align-items:center;gap:5px}
+.mini-chip i{width:7px;height:7px;border-radius:50%}
+
+/* stat row */
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:12px;box-shadow:var(--shadow)}
+.stat .v{font-family:var(--display);font-size:22px;line-height:1}
+.stat .l{font-size:11px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:4px}
+.stat .l svg{width:13px;height:13px}
+
+/* attention alerts list (compact) */
+.alert-line{display:flex;gap:12px;align-items:center;padding:13px 14px;border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);transition:transform .15s}
+.alert-line:active{transform:scale(.985)}
+.alert-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none}
+.alert-ic svg{width:19px;height:19px}
+.alert-body{flex:1;min-width:0}
+.alert-body .t{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alert-body .d{font-size:11.5px;color:var(--muted);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:20px;letter-spacing:.02em;white-space:nowrap;flex:none}
+.p-crit{background:var(--crit-weak);color:var(--crit)}
+.p-warn{background:var(--warn-weak);color:var(--warn)}
+.p-info{background:var(--info-weak);color:var(--info)}
+.p-good{background:var(--good-weak);color:var(--good)}
+
+/* pillars grid */
+.pillars{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pillar{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 8px;text-align:center;box-shadow:var(--shadow);position:relative;transition:transform .15s}
+.pillar:active{transform:scale(.94)}
+.pillar .em{font-size:23px;line-height:1}
+.pillar .nm{font-size:10.5px;font-weight:700;margin-top:7px;letter-spacing:.03em}
+.pillar.soon{opacity:.62}
+.pillar.active{border-color:color-mix(in srgb,var(--primary) 45%,var(--line));background:linear-gradient(160deg,var(--primary-weak),var(--surface))}
+.pillar .lk{position:absolute;top:6px;right:7px;color:var(--faint)}
+.pillar .lk svg{width:12px;height:12px}
+
+/* herd group cards */
+.grp{display:flex;align-items:center;gap:13px;padding:14px;border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);transition:transform .15s}
+.grp:active{transform:scale(.985)}
+.grp-ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:none;color:#fff;font-size:21px}
+.grp-main{flex:1;min-width:0}
+.grp-main .n{font-weight:600;font-size:14px}
+.grp-main .s{font-size:11.5px;color:var(--muted);margin-top:1px}
+.grp-cnt{font-family:var(--display);font-size:24px}
+.grp .chev{color:var(--faint)}
+.grp .chev svg{width:18px;height:18px}
+
+/* bar breakdown */
+.bar{height:11px;border-radius:7px;overflow:hidden;display:flex;background:var(--surface-2);border:1px solid var(--line)}
+.bar i{height:100%;transition:width 1s cubic-bezier(.2,.7,.3,1)}
+
+/* animal rows */
+.search{display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 13px;box-shadow:var(--shadow)}
+.search svg{width:17px;height:17px;color:var(--faint);flex:none}
+.search input{border:none;background:none;outline:none;flex:1;font-size:14px;min-width:0}
+.segs{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 4px;scrollbar-width:none}
+.segs::-webkit-scrollbar{display:none}
+.seg{white-space:nowrap;font-size:12px;font-weight:600;padding:7px 13px;border-radius:20px;background:var(--surface);border:1px solid var(--line);color:var(--muted);transition:all .15s}
+.seg.on{background:var(--fg);color:var(--app);border-color:var(--fg)}
+.arow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);transition:transform .15s}
+.arow:active{transform:scale(.985)}
+.tag{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;flex:none;font-family:var(--mono);font-size:11px;font-weight:700;color:#fff;text-align:center;line-height:1.05;padding:3px}
+.arow-main{flex:1;min-width:0}
+.arow-main .n{font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px}
+.arow-main .n small{font-weight:500;color:var(--faint);font-family:var(--mono);font-size:11px}
+.arow-main .s{font-size:11.5px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.statepip{font-size:10px;font-weight:700;padding:3px 7px;border-radius:7px;white-space:nowrap}
+
+/* animal detail */
+.a-hero{padding:18px;border-radius:var(--r-lg);color:#fff;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.a-hero::after{content:"";position:absolute;right:-30px;bottom:-50px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.12)}
+.a-hero .tagbig{font-family:var(--mono);font-size:13px;opacity:.9;letter-spacing:.05em}
+.a-hero h2{font-size:26px;margin-top:3px;color:#fff}
+.a-hero .grpbadge{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;font-weight:600;background:rgba(255,255,255,.2);padding:5px 11px;border-radius:20px;backdrop-filter:blur(4px)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden}
+.kv>div{background:var(--surface);padding:11px 13px}
+.kv .k{font-size:10.5px;color:var(--faint);letter-spacing:.06em;text-transform:uppercase}
+.kv .v{font-size:14px;font-weight:600;margin-top:3px}
+
+/* timeline */
+.tl{position:relative;padding-left:6px}
+.tl-item{display:flex;gap:13px;position:relative;padding-bottom:4px}
+.tl-line{position:relative;display:flex;flex-direction:column;align-items:center;flex:none}
+.tl-dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;z-index:1;border:2px solid var(--surface);flex:none}
+.tl-dot svg{width:14px;height:14px}
+.tl-rod{width:2px;flex:1;background:var(--line);margin:2px 0}
+.tl-item:last-child .tl-rod{display:none}
+.tl-body{flex:1;min-width:0;padding-bottom:18px}
+.tl-body .tt{font-size:13.5px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tl-body .td{font-size:11.5px;color:var(--muted);margin-top:2px}
+.tl-body .tn{font-size:11.5px;color:var(--faint);margin-top:3px}
+.s-done{background:var(--good);color:#fff}
+.s-overdue{background:var(--crit);color:#fff}
+.s-due{background:var(--warn);color:#fff}
+.s-soon{background:var(--accent);color:#fff}
+.s-upcoming{background:var(--surface-3);color:var(--muted)}
+
+/* events log */
+.log-item{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid var(--line)}
+.log-item:last-child{border:none}
+.log-item .ld{font-family:var(--mono);font-size:11px;color:var(--faint);width:52px;flex:none;padding-top:1px}
+.log-item .lt{font-size:13px}
+
+/* calendar */
+.cal-day{margin-bottom:6px}
+.cal-date{display:flex;align-items:baseline;gap:8px;padding:6px 4px 8px;position:sticky;top:0;background:var(--app);z-index:2}
+.cal-date b{font-family:var(--display);font-size:15px}
+.cal-date span{font-size:11.5px;color:var(--muted)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 16px;border-radius:14px;font-weight:600;font-size:14px;transition:transform .15s,filter .15s;width:100%}
+.btn:active{transform:scale(.97)}
+.btn-pri{background:var(--primary);color:var(--on-primary);box-shadow:var(--shadow)}
+.btn-ghost{background:var(--surface);border:1px solid var(--line)}
+.btn svg{width:17px;height:17px}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* FAB */
+.fab{position:absolute;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:19px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;box-shadow:var(--shadow-lg);z-index:40;transition:transform .2s}
+.fab:active{transform:scale(.9) rotate(90deg)}
+.fab svg{width:26px;height:26px}
+
+/* bottom nav */
+.nav{position:absolute;left:0;right:0;bottom:0;z-index:35;display:flex;padding:8px max(10px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-right,0px));
+  background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(16px);border-top:1px solid var(--line)}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:14px;color:var(--faint);position:relative;transition:color .2s}
+.nav button svg{width:22px;height:22px;transition:transform .2s}
+.nav button span{font-size:10px;font-weight:600;letter-spacing:.02em}
+.nav button.on{color:var(--primary)}
+.nav button.on svg{transform:translateY(-1px)}
+.nav .nbadge{position:absolute;top:2px;right:calc(50% - 20px);min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--crit);color:#fff;font-size:9px;font-weight:700;display:grid;place-items:center;border:2px solid var(--surface)}
+
+/* read-only banner */
+.ro-ban{display:flex;align-items:center;gap:9px;padding:9px 13px;border-radius:12px;background:var(--accent-weak);color:var(--accent);font-size:12px;font-weight:600;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent)}
+.ro-ban svg{width:15px;height:15px;flex:none}
+
+/* role card */
+.role-opt{display:flex;align-items:center;gap:12px;padding:14px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);transition:all .15s;width:100%;text-align:left}
+.role-opt.on{border-color:var(--primary);background:var(--primary-weak)}
+.role-opt .ri{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface-2);flex:none}
+.role-opt .ri svg{width:20px;height:20px}
+.role-opt.on .ri{background:var(--primary);color:var(--on-primary)}
+.role-opt .rt b{font-size:14px}
+.role-opt .rt p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+.role-opt .rck{margin-left:auto;color:var(--primary);opacity:0}
+.role-opt.on .rck{opacity:1}
+
+/* list group */
+.lgrp{display:flex;flex-direction:column}
+.lgrp .li{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--line)}
+.lgrp .li:last-child{border:none}
+.lgrp .li .li-ic{width:34px;height:34px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;flex:none}
+.lgrp .li .li-ic svg{width:17px;height:17px;color:var(--muted)}
+.lgrp .li .li-t{flex:1}
+.lgrp .li .li-t b{font-size:13.5px;font-weight:600;display:block}
+.lgrp .li .li-t span{font-size:11.5px;color:var(--muted)}
+.lgrp .li .chev{color:var(--faint)}
+
+/* ---- Sheet / modal ---- */
+.scrim{position:absolute;inset:0;background:rgba(10,20,12,.5);z-index:50;opacity:0;transition:opacity .28s;backdrop-filter:blur(2px)}
+.scrim.show{opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:51;background:var(--app);border-radius:26px 26px 0 0;transform:translateY(102%);transition:transform .34s cubic-bezier(.2,.8,.2,1);max-height:92%;display:flex;flex-direction:column;box-shadow:0 -10px 40px -10px rgba(0,0,0,.4)}
+.sheet.show{transform:translateY(0)}
+.sheet-grab{width:40px;height:4px;border-radius:3px;background:var(--line);margin:10px auto 2px}
+.sheet-h{display:flex;align-items:center;padding:6px 18px 10px}
+.sheet-h h3{font-size:18px}
+.sheet-h button{margin-left:auto;color:var(--muted);width:32px;height:32px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center}
+.sheet-body{padding:4px 18px calc(22px + env(safe-area-inset-bottom,0px));overflow-y:auto}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:6px;letter-spacing:.02em}
+.field input,.field select{width:100%;padding:12px 13px;border-radius:12px;border:1px solid var(--line);background:var(--surface);outline:none;font-size:14px;transition:border-color .15s}
+.field input:focus,.field select:focus{border-color:var(--primary)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);text-align:center;font-weight:600;font-size:13.5px;transition:all .15s}
+.opt.on{border-color:var(--primary);background:var(--primary-weak);color:var(--primary-ink)}
+.opt.pos.on{border-color:var(--good);background:var(--good-weak);color:var(--good)}
+.opt.neg.on{border-color:var(--crit);background:var(--crit-weak);color:var(--crit)}
+.quick-act{display:flex;align-items:center;gap:13px;padding:14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);width:100%;text-align:left;margin-bottom:10px;transition:transform .15s}
+.quick-act:active{transform:scale(.98)}
+.quick-act .qi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none}
+.quick-act .qi svg{width:19px;height:19px}
+.quick-act b{font-size:14px;display:block}
+.quick-act span{font-size:11.5px;color:var(--muted)}
+
+/* toast */
+.toast-wrap{position:absolute;left:0;right:0;bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 16px}
+.toast{display:flex;align-items:center;gap:9px;background:var(--fg);color:var(--app);padding:11px 16px;border-radius:14px;font-size:13px;font-weight:600;box-shadow:var(--shadow-lg);opacity:0;transform:translateY(14px) scale(.96);transition:all .3s;max-width:100%}
+.toast.show{opacity:1;transform:none}
+.toast svg{width:17px;height:17px;color:var(--good)}
+
+.empty{text-align:center;padding:40px 20px;color:var(--muted)}
+.empty svg{width:40px;height:40px;opacity:.5;margin-bottom:10px}
+.muted{color:var(--muted)}
+
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+
+<div class="shell">
+<div class="app">
+  <header class="hdr" id="hdr"></header>
+  <div class="scroll" id="scroll"><div id="view"></div></div>
+  <button class="fab" id="fab" hidden></button>
+  <nav class="nav" id="nav"></nav>
+  <div class="toast-wrap" id="toasts"></div>
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="sheet" id="sheet" hidden></div>
+</div>
+</div>
+
+<script>
+/* ========================================================= PAPRAZ · Livestock OS ========================================================= */
+const DAY=86400000;
+const z=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());
+const parseD=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);};
+const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate());};
+const addDays=(d,n)=>new Date(d.getTime()+n*DAY);
+const daysUntil=d=>Math.round((d-today())/DAY);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const fmt=d=>d?`${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`:'—';
+const fmtShort=d=>`${d.getDate()} ${MON[d.getMonth()]}`;
+function rel(n){ if(n===0)return'Today'; if(n===1)return'Tomorrow'; if(n===-1)return'Yesterday';
+  if(n<0)return `${-n}d overdue`; if(n<=14)return `in ${n} days`; if(n<=60)return `in ${Math.round(n/7)} wks`; return `in ${Math.round(n/30)} mo`; }
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---- icons ---- */
+const I={
+  leaf:'<path d="M11 20A7 7 0 0 1 4 13c0-6 8-9 16-9 0 8-3 16-9 16Z"/><path d="M11 20c0-5 2-9 5-11"/>',
+  cow:'<path d="M5 8c-2 0-3-2-3-3 2 0 4 1 4 3M19 8c2 0 3-2 3-3-2 0-4 1-4 3"/><path d="M6 7c0 3 2 4 6 4s6-1 6-4"/><path d="M6 10c-1 2-1 5 0 7 1 2 3 3 6 3s5-1 6-3c1-2 1-5 0-7"/><circle cx="9.5" cy="14" r=".8" fill="currentColor"/><circle cx="14.5" cy="14" r=".8" fill="currentColor"/>',
+  bell:'<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  cal:'<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+  menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+  chev:'<path d="m9 6 6 6-6 6"/>',
+  chevL:'<path d="m15 6-6 6 6 6"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/>',
+  milk:'<path d="M8 2h8l-1 4H9z"/><path d="M15 6l1 5v9a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-9l1-5"/><path d="M8 12h8"/>',
+  drop:'<path d="M12 2s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11Z"/>',
+  syringe:'<path d="m18 2 4 4M17 3l4 4-9 9-4 1 1-4 8-8Z M14 6l4 4"/>',
+  heart:'<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z"/>',
+  baby:'<circle cx="12" cy="6" r="3"/><path d="M8 22v-5a4 4 0 0 1 8 0v5M9 13c2 1 4 1 6 0"/>',
+  seed:'<path d="M12 22V9M12 9C9 9 6 7 6 3c3 0 6 2 6 6ZM12 11c3 0 6-2 6-6-3 0-6 2-6 6Z"/>',
+  flame:'<path d="M12 22c4 0 7-3 7-7 0-4-3-5-3-9-3 1-4 3-4 5-1-1-1-3-1-5-3 2-6 5-6 9 0 4 3 7 7 7Z"/>',
+  scissors:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 12.5 20 20M8.1 8.1 12 12"/>',
+  warn:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  crown:'<path d="M3 7l4 4 5-7 5 7 4-4-2 13H5L3 7Z"/>',
+  shield:'<path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5l-8-3Z"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  edit:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  chart:'<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>',
+  money:'<rect x="2" y="5" width="20" height="14" rx="3"/><circle cx="12" cy="12" r="3"/>',
+  box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4Z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+  cloud:'<path d="M17 18a4 4 0 0 0 0-8 6 6 0 0 0-11-2 4 4 0 0 0-1 10Z"/><path d="M8 19l-1 2M12 19l-1 2M16 19l-1 2"/>',
+  handshake:'<path d="m11 17 2 2 4-4M2 12l5-5 4 3 4-3 5 5-5 5-3-2-3 2-5-5Z"/>',
+  bank:'<path d="M3 10h18M5 10v8M9 10v8M15 10v8M19 10v8M3 21h18M12 2 3 7h18Z"/>',
+  home:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
+  tag:'<path d="M3 7v5l9 9 8-8-9-9H3Z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  refresh:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
+  note:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+  cert:'<rect x="4" y="3" width="16" height="14" rx="2"/><path d="M8 7h8M8 11h5"/><circle cx="12" cy="18" r="3"/><path d="M10.5 20 9 23l3-1.5L15 23l-1.5-3"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+};
+const svg=(k,w)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||2}" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
+
+/* ---- group config ---- */
+const GROUPS={
+  milking:{label:'Milking cows',short:'Milking',icon:'milk',color:'var(--g-milk)',order:1},
+  dry:{label:'Dry cows',short:'Dry',icon:'drop',color:'var(--g-dry)',order:2},
+  in_calf_heifer:{label:'In-calf heifers',short:'In-calf',icon:'seed',color:'var(--g-incalf)',order:3},
+  bulling_heifer:{label:'Bulling heifers',short:'Bulling',icon:'heart',color:'var(--g-bulling)',order:4},
+  heifer_u1:{label:'Heifers under 1 yr',short:'<1 yr',icon:'baby',color:'var(--g-u1)',order:5},
+  bull_calf:{label:'Bull calves',short:'Bull calves',icon:'baby',color:'var(--g-bcalf)',order:6},
+  bull:{label:'Bulls',short:'Bulls',icon:'cow',color:'var(--g-bull)',order:7},
+};
+const groupKeys=Object.keys(GROUPS).sort((a,b)=>GROUPS[a].order-GROUPS[b].order);
+const PILLARS=[
+  {k:'farm',em:'🌱',nm:'Farm',on:0},{k:'money',em:'💰',nm:'Money',on:0},
+  {k:'stock',em:'📦',nm:'Stock',on:0},{k:'livestock',em:'🐄',nm:'Livestock',on:1},
+  {k:'profit',em:'📈',nm:'Profit',on:0},{k:'risk',em:'🌦️',nm:'Risk',on:0},
+  {k:'customers',em:'🤝',nm:'Customers',on:0},{k:'finance',em:'🏦',nm:'Finance',on:0},
+];
+const ROLES={
+  manager:{nm:'Farm Manager',icon:'shield',desc:'Full control — record events, add animals, confirm results'},
+  ceo:{nm:'CEO / Owner',icon:'crown',desc:'Read-only — full visibility across the herd and alerts'},
+  viewer:{nm:'Team Viewer',icon:'eye',desc:'Read-only — follow daily tasks and animal records'},
+};
+
+/* ========================= STATE ========================= */
+let S={role:'manager',tab:'home',herdFilter:'all',search:'',detail:null};
+
+function seed(){
+  const T=today(), A=[];
+  const add=o=>{A.push(Object.assign({name:'',dob:null,dam:null,sire:null,aiDate:null,pd:[],calvingDate:null,
+    flags:{dehorned:false,dehornMethod:null,registered:false,weaned:false},yield:0,events:[]},o));};
+  const ai=n=>iso(addDays(T,-n));
+  // Milking cows
+  add({id:'A114',tag:'A114',name:'Daisy',group:'milking',sex:'F',dob:iso(addDays(T,-1680)),sire:'Titan',dam:'A052',aiDate:ai(21),pd:[],yield:24});
+  add({id:'A108',tag:'A108',name:'Clover',group:'milking',sex:'F',dob:iso(addDays(T,-1890)),sire:'Titan',dam:'A040',aiDate:ai(45),pd:[],yield:28});
+  add({id:'A121',tag:'A121',name:'Maple',group:'milking',sex:'F',dob:iso(addDays(T,-1510)),sire:'Zeus',dam:'A061',aiDate:ai(200),pd:[{day:45,result:'positive',date:ai(155)}],yield:21});
+  add({id:'A133',tag:'A133',name:'Rosie',group:'milking',sex:'F',dob:iso(addDays(T,-1440)),sire:'Titan',dam:'A070',aiDate:ai(227),pd:[{day:45,result:'positive',date:ai(182)}],yield:18});
+  add({id:'A101',tag:'A101',name:'Bluebell',group:'milking',sex:'F',dob:iso(addDays(T,-2010)),sire:'Zeus',dam:'A033',aiDate:ai(10),pd:[],yield:30});
+  add({id:'A077',tag:'A077',name:'Willow',group:'milking',sex:'F',dob:iso(addDays(T,-2240)),sire:'Titan',dam:'A021',aiDate:ai(23),pd:[{day:45,result:'negative',date:ai(2)}],yield:26});
+  add({id:'A055',tag:'A055',name:'Ivy',group:'milking',sex:'F',dob:iso(addDays(T,-2480)),sire:'Zeus',dam:'A010',aiDate:ai(293),pd:[{day:45,result:'positive',date:ai(248)}],calvingDate:iso(addDays(T,-10)),yield:20,events:[{date:iso(addDays(T,-10)),type:'Calving',note:'Live heifer calf — tag C223'}]});
+  // Dry cows
+  add({id:'A090',tag:'A090',name:'Fern',group:'dry',sex:'F',dob:iso(addDays(T,-2120)),sire:'Titan',dam:'A028',aiDate:ai(270),pd:[{day:45,result:'positive',date:ai(225)}],yield:0});
+  add({id:'A066',tag:'A066',name:'Hazel',group:'dry',sex:'F',dob:iso(addDays(T,-2350)),sire:'Zeus',dam:'A015',aiDate:ai(281),pd:[{day:45,result:'positive',date:ai(236)}],yield:0});
+  // In-calf heifer
+  add({id:'H288',tag:'H288',group:'in_calf_heifer',sex:'F',dob:iso(addDays(T,-690)),sire:'Titan',dam:'A108',aiDate:ai(120),pd:[{day:45,result:'positive',date:ai(75)}]});
+  // Bulling heifer
+  add({id:'H301',tag:'H301',group:'bulling_heifer',sex:'F',dob:iso(addDays(T,-470)),sire:null,dam:'A121'});
+  // Heifers under 1 (incl. young calves)
+  add({id:'C223',tag:'C223',group:'heifer_u1',sex:'F',dob:iso(addDays(T,-10)),dam:'A055',sire:'Zeus',flags:{dehorned:false,dehornMethod:null,registered:false,weaned:false}});
+  add({id:'C198',tag:'C198',group:'heifer_u1',sex:'F',dob:iso(addDays(T,-84)),dam:'A090',sire:'Titan',flags:{dehorned:true,dehornMethod:'paste',registered:true,weaned:false}});
+  add({id:'C185',tag:'C185',group:'heifer_u1',sex:'F',dob:iso(addDays(T,-150)),dam:'A066',sire:'Titan',flags:{dehorned:true,dehornMethod:'paste',registered:true,weaned:true}});
+  add({id:'H275',tag:'H275',group:'heifer_u1',sex:'F',dob:iso(addDays(T,-220)),dam:'A101',sire:'Zeus',flags:{dehorned:true,dehornMethod:'paste',registered:true,weaned:true}});
+  // Bull calf (dehorn missed → hot-iron window + registration due)
+  add({id:'C210',tag:'C210',group:'bull_calf',sex:'M',dob:iso(addDays(T,-30)),dam:'A121',sire:'Zeus',flags:{dehorned:false,dehornMethod:null,registered:false,weaned:false}});
+  // Bulls
+  add({id:'B01',tag:'B01',name:'Titan',group:'bull',sex:'M',dob:iso(addDays(T,-1500))});
+  add({id:'B02',tag:'B02',name:'Zeus',group:'bull',sex:'M',dob:iso(addDays(T,-1320))});
+  return A;
+}
+function load(){
+  let animals=null, meta={};
+  try{const raw=localStorage.getItem('papraz.v1'); if(raw){const o=JSON.parse(raw);animals=o.animals;meta=o.meta||{};}}catch(e){}
+  if(!animals||!animals.length) animals=seed();
+  state.animals=animals;
+  if(meta.role)S.role=meta.role;
+  if(meta.census)state.census=meta.census;
+}
+function save(){ try{localStorage.setItem('papraz.v1',JSON.stringify({animals:state.animals,meta:{role:S.role,census:state.census}}));}catch(e){} }
+const state={animals:[],census:null};
+const findA=id=>state.animals.find(a=>a.id===id);
+const canEdit=()=>S.role==='manager';
+
+/* ========================= REPRO DERIVATION ========================= */
+function derive(a){
+  const d={};
+  if(a.aiDate){
+    const ai=parseD(a.aiDate);
+    d.ai=ai; d.heat=addDays(ai,21); d.pd1=addDays(ai,45); d.pd2=addDays(ai,180);
+    d.expCalving=addDays(ai,283); d.dryOff=addDays(ai,223); d.steamUp=addDays(ai,269);
+  }
+  d.pd1r=a.pd?.find(p=>p.day===45)?.result||null;
+  d.pd2r=a.pd?.find(p=>p.day===180)?.result||null;
+  d.pregnant=d.pd1r==='positive';
+  d.open=d.pd1r==='negative';
+  if(a.calvingDate){d.calving=parseD(a.calvingDate);}
+  if(a.dob){d.dob=parseD(a.dob);d.dehornPaste=addDays(d.dob,10);d.dehornIron=addDays(d.dob,28);d.reg=addDays(d.dob,30);d.wean=addDays(d.dob,84);
+    d.ageDays=daysUntil(d.dob)*-1;}
+  return d;
+}
+const isCalf=a=>a.dob&&(today()-parseD(a.dob))/DAY<120&&['heifer_u1','bull_calf'].includes(a.group);
+
+/* ========================= NOTIFICATION ENGINE ========================= */
+function buildAlerts(){
+  const out=[];
+  const push=(a,o)=>out.push(Object.assign({animal:a,due:daysUntil(o.date)},o));
+  for(const a of state.animals){
+    const d=derive(a);
+    // open cow → re-inseminate
+    if(d.open){ push(a,{type:'repro',icon:'syringe',date:addDays(parseD(a.aiDate),46),title:`Re-inseminate ${a.tag}`,
+        desc:`Returned open at 45-day check · ${a.name||'heifer'}`,priority:'crit',action:'reinseminate'}); continue; }
+    if(a.aiDate&&!d.pregnant&&!d.open){
+      // heat watch window
+      if(d.heat&&daysUntil(d.heat)>=-6&&daysUntil(d.heat)<=18)
+        push(a,{type:'heat',icon:'heart',date:d.heat,title:`Watch ${a.tag} for return to heat`,desc:`21 days post-AI · ${a.name||'cow'}`,priority:'info'});
+      if(d.pd1&&daysUntil(d.pd1)<=10)
+        push(a,{type:'pd',icon:'syringe',date:d.pd1,title:`Pregnancy check due · ${a.tag}`,desc:`45-day PD · confirm positive or open`,priority:daysUntil(d.pd1)<=0?'warn':'info',action:'pd45'});
+    }
+    if(d.pregnant&&!d.calving){
+      if(!d.pd2r&&daysUntil(d.pd2)<=14)
+        push(a,{type:'pd',icon:'syringe',date:d.pd2,title:`180-day re-check · ${a.tag}`,desc:`Confirm pregnancy holds`,priority:daysUntil(d.pd2)<=0?'warn':'info',action:'pd180'});
+      if(a.group==='milking'&&daysUntil(d.dryOff)<=7)
+        push(a,{type:'dryoff',icon:'drop',date:d.dryOff,title:`Dry off ${a.tag}`,desc:`60 days to calving · stop milking`,priority:daysUntil(d.dryOff)<0?'crit':'warn',action:'dryoff'});
+      if(daysUntil(d.steamUp)<=5&&daysUntil(d.steamUp)>=-20)
+        push(a,{type:'steam',icon:'seed',date:d.steamUp,title:`Steam up ${a.tag}`,desc:`14 days out · move to steam-up group`,priority:daysUntil(d.steamUp)<0?'warn':'info',action:'steamup'});
+      if(daysUntil(d.expCalving)<=12)
+        push(a,{type:'calving',icon:'baby',date:d.expCalving,title:`Calving due · ${a.tag}`,desc:`Monitor closely · record calf on delivery`,priority:daysUntil(d.expCalving)<0?'crit':'warn',action:'calving'});
+    }
+    // calf tasks
+    if(isCalf(a)){
+      if(!a.flags.dehorned){
+        if(daysUntil(d.dehornPaste)<=4&&daysUntil(d.dehornPaste)>=-4)
+          push(a,{type:'dehorn',icon:'scissors',date:d.dehornPaste,title:`Dehorn calf ${a.tag}`,desc:`Day 10 · dehorning paste`,priority:daysUntil(d.dehornPaste)<0?'warn':'warn',action:'dehorn'});
+        else if(daysUntil(d.dehornPaste)<-4&&daysUntil(d.dehornIron)<=6)
+          push(a,{type:'dehorn',icon:'flame',date:d.dehornIron,title:`Hot-iron dehorn ${a.tag}`,desc:`Paste window missed · 4-week hot iron`,priority:'crit',action:'dehorn'});
+      }
+      if(!a.flags.registered&&daysUntil(d.reg)<=7)
+        push(a,{type:'reg',icon:'cert',date:d.reg,title:`Register ${a.tag} · birth cert`,desc:`Record place of birth · 1 month`,priority:daysUntil(d.reg)<0?'warn':'info',action:'register'});
+      if(!a.flags.weaned&&daysUntil(d.wean)<=7)
+        push(a,{type:'wean',icon:'milk',date:d.wean,title:`Wean calf ${a.tag}`,desc:`12 weeks old`,priority:daysUntil(d.wean)<0?'warn':'info',action:'wean'});
+    }
+  }
+  // monthly census
+  const T=today();
+  const censusDate=new Date(T.getFullYear(),T.getMonth(),1);
+  const doneThisMonth=state.census===`${T.getFullYear()}-${T.getMonth()}`;
+  if(!doneThisMonth)
+    out.push({animal:null,type:'census',icon:'cow',date:censusDate,due:daysUntil(censusDate),
+      title:'Monthly herd census due',desc:`Confirm group counts · animals move between groups`,priority:daysUntil(censusDate)<0?'warn':'info',action:'census'});
+  const rank={crit:0,warn:1,info:2,good:3};
+  out.sort((x,y)=> (x.due-y.due) || (rank[x.priority]-rank[y.priority]) );
+  return out;
+}
+
+/* ========================= RENDER HELPERS ========================= */
+const $=s=>document.querySelector(s);
+const view=$('#view'), scroll=$('#scroll'), hdr=$('#hdr'), fab=$('#fab');
+function tagColor(a){return GROUPS[a.group]?.color||'var(--muted)';}
+function prClass(p){return {crit:'p-crit',warn:'p-warn',info:'p-info',good:'p-good'}[p]||'p-info';}
+function prIcColor(p){return {crit:'var(--crit)',warn:'var(--warn)',info:'var(--info)',good:'var(--good)'}[p];}
+function prIcBg(p){return {crit:'var(--crit-weak)',warn:'var(--warn-weak)',info:'var(--info-weak)',good:'var(--good-weak)'}[p];}
+function bucketOf(n){ if(n<0)return'Overdue'; if(n===0)return'Today'; if(n<=7)return'This week'; if(n<=30)return'Next 30 days'; return'Later'; }
+
+/* ========================= HEADER ========================= */
+function renderHeader(){
+  const alerts=buildAlerts();
+  const urgent=alerts.filter(a=>a.due<=0).length;
+  if(S.detail){
+    const a=findA(S.detail);
+    hdr.innerHTML=`<div class="pagehdr">
+      <button class="back" onclick="back()">${svg('chevL')}</button>
+      <div><div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)">Animal record</div>
+      <div style="font-family:var(--display);font-size:18px">${a?esc(a.name||a.tag):''}</div></div></div>`;
+    return;
+  }
+  const titles={home:['Good day','Your farm at a glance'],herd:['Livestock','Dairy herd & individual records'],
+    alerts:['Alerts',`${urgent} need attention today`],calendar:['Calendar','Upcoming tasks & reminders'],more:['More','Role, modules & settings']};
+  const[t,s]=titles[S.tab];
+  hdr.innerHTML=`<div class="hdr-row">
+      <div class="brand"><div class="logo">${svg('leaf')}</div><div><b>Papraz</b><span>Farm OS</span></div></div>
+      <div class="hdr-actions">
+        <button class="icon-btn" onclick="go('alerts')" aria-label="Alerts">${svg('bell')}${urgent?`<i class="dot">${urgent}</i>`:''}</button>
+        <button class="icon-btn" onclick="go('more')" aria-label="Menu">${svg(ROLES[S.role].icon)}</button>
+      </div></div>
+    <h1 class="title-lg">${t}</h1><div class="sub">${esc(s)}</div>`;
+}
+
+/* ========================= NAV ========================= */
+function renderNav(){
+  if(S.detail){$('#nav').hidden=true;return;}
+  $('#nav').hidden=false;
+  const urgent=buildAlerts().filter(a=>a.due<=0).length;
+  const items=[['home','Home','home'],['herd','Herd','cow'],['alerts','Alerts','bell'],['calendar','Calendar','cal'],['more','More','menu']];
+  $('#nav').innerHTML=items.map(([k,l,ic])=>`<button class="${S.tab===k?'on':''}" onclick="go('${k}')">
+    ${svg(ic)}${k==='alerts'&&urgent?`<i class="nbadge">${urgent}</i>`:''}<span>${l}</span></button>`).join('');
+}
+
+/* ========================= VIEWS ========================= */
+function countUp(el){
+  const target=+el.dataset.to; const dur=900; const st=performance.now();
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){el.textContent=target;return;}
+  function step(t){const p=Math.min((t-st)/dur,1);const e=1-Math.pow(1-p,3);el.textContent=Math.round(target*e);if(p<1)requestAnimationFrame(step);}
+  requestAnimationFrame(step);
+}
+
+function vHome(){
+  const total=state.animals.length;
+  const milking=state.animals.filter(a=>a.group==='milking');
+  const totalMilk=milking.reduce((s,a)=>s+(a.yield||0),0);
+  const pregnant=state.animals.filter(a=>derive(a).pregnant).length;
+  const alerts=buildAlerts();
+  const urgent=alerts.filter(a=>a.due<=0);
+  const counts={}; groupKeys.forEach(k=>counts[k]=state.animals.filter(a=>a.group===k).length);
+  const pct=total?Math.round(milking.length/total*100):0;
+  const circ=2*Math.PI*45;
+
+  return `<div class="view stack">
+    <div class="hero rise">
+      <div class="ring">
+        <svg width="104" height="104" viewBox="0 0 104 104">
+          <circle cx="52" cy="52" r="45" fill="none" stroke="var(--surface-2)" stroke-width="9"/>
+          <circle class="rc" cx="52" cy="52" r="45" fill="none" stroke="var(--primary)" stroke-width="9" stroke-linecap="round"
+            stroke-dasharray="${circ}" stroke-dashoffset="${circ}" data-off="${circ*(1-pct/100)}"/>
+        </svg>
+        <div class="ring-c"><b class="tnum cu" data-to="${total}">0</b><small>Head</small></div>
+      </div>
+      <div class="hero-meta">
+        <h2>${milking.length} in milk</h2>
+        <p>${pct}% of herd lactating · ${pregnant} confirmed in-calf</p>
+        <div class="chips">
+          <span class="mini-chip"><i style="background:var(--g-milk)"></i>Milking ${counts.milking}</span>
+          <span class="mini-chip"><i style="background:var(--g-dry)"></i>Dry ${counts.dry}</span>
+          <span class="mini-chip"><i style="background:var(--g-incalf)"></i>In-calf ${counts.in_calf_heifer}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-row rise" style="animation-delay:.05s">
+      <div class="stat"><div class="v tnum cu" data-to="${totalMilk}">0</div><div class="l">${svg('milk')} Litres / day</div></div>
+      <div class="stat"><div class="v tnum cu" data-to="${pregnant}">0</div><div class="l">${svg('seed')} In-calf</div></div>
+      <div class="stat"><div class="v tnum cu" data-to="${urgent.length}">0</div><div class="l">${svg('bell')} Due today</div></div>
+    </div>
+
+    <div class="rise" style="animation-delay:.1s">
+      <div class="sec-h"><h3>Needs attention</h3><a onclick="go('alerts')">See all ${alerts.length>0?'·':''} ${alerts.length}</a></div>
+      <div class="stack" style="gap:9px">
+        ${(urgent.length?urgent:alerts).slice(0,3).map(alertLine).join('')||emptyBlock('check','All clear — no tasks due')}
+      </div>
+    </div>
+
+    <div class="rise" style="animation-delay:.15s">
+      <div class="sec-h"><h3>Herd composition</h3></div>
+      <div class="card pad">
+        <div class="bar">${groupKeys.map(k=>counts[k]?`<i style="width:0;background:${GROUPS[k].color}" data-w="${counts[k]/total*100}"></i>`:'').join('')}</div>
+        <div class="chips" style="margin-top:12px">
+          ${groupKeys.filter(k=>counts[k]).map(k=>`<span class="mini-chip"><i style="background:${GROUPS[k].color}"></i>${GROUPS[k].short} ${counts[k]}</span>`).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="rise" style="animation-delay:.2s">
+      <div class="sec-h"><h3>Explore modules</h3><a>${svg('refresh')}</a></div>
+      <div class="pillars">
+        ${PILLARS.map(p=>`<button class="pillar ${p.on?'active':'soon'}" onclick="${p.on?"go('herd')":`toast('${p.nm} module — coming soon','info')`}">
+          ${p.on?'':`<span class="lk">${svg('clock')}</span>`}
+          <div class="em">${p.em}</div><div class="nm">${p.nm.toUpperCase()}</div></button>`).join('')}
+      </div>
+    </div>
+    <div style="text-align:center;font-size:11px;color:var(--faint);margin-top:4px">Papraz · Farm Business Operating System</div>
+  </div>`;
+}
+
+function alertLine(al){
+  const onclick=al.animal?`go(null,'${al.animal.id}')`:`openCensus()`;
+  return `<div class="alert-line" onclick="${onclick}">
+    <div class="alert-ic" style="background:${prIcBg(al.priority)};color:${prIcColor(al.priority)}">${svg(al.icon)}</div>
+    <div class="alert-body"><div class="t">${esc(al.title)}</div><div class="d">${esc(al.desc)}</div></div>
+    <span class="pill ${prClass(al.priority)}">${rel(al.due)}</span>
+  </div>`;
+}
+function emptyBlock(ic,t){return `<div class="empty">${svg(ic)}<div>${esc(t)}</div></div>`;}
+
+function vHerd(){
+  const counts={}; groupKeys.forEach(k=>counts[k]=state.animals.filter(a=>a.group===k).length);
+  const total=state.animals.length;
+  let list=state.animals.slice();
+  if(S.herdFilter!=='all') list=list.filter(a=>a.group===S.herdFilter);
+  if(S.search){const q=S.search.toLowerCase();list=list.filter(a=>(a.tag+' '+(a.name||'')).toLowerCase().includes(q));}
+  list.sort((a,b)=>(GROUPS[a.group].order-GROUPS[b.group].order)||a.tag.localeCompare(b.tag));
+
+  const showGroups = S.herdFilter==='all' && !S.search;
+  return `<div class="view stack">
+    ${canEdit()?'':roBanner()}
+    <div class="search rise">${svg('search')}<input id="hsearch" placeholder="Search tag or name…" value="${esc(S.search)}" oninput="onSearch(this.value)"></div>
+    <div class="segs rise" style="animation-delay:.04s">
+      <button class="seg ${S.herdFilter==='all'?'on':''}" onclick="setFilter('all')">All ${total}</button>
+      ${groupKeys.map(k=>`<button class="seg ${S.herdFilter===k?'on':''}" onclick="setFilter('${k}')">${GROUPS[k].short} ${counts[k]}</button>`).join('')}
+    </div>
+    ${showGroups?`
+      <div class="rise" style="animation-delay:.08s"><div class="sec-h"><h3>Groups</h3><span class="sub" style="margin:0">Tap to filter</span></div>
+      <div class="stack" style="gap:9px">
+        ${groupKeys.map(k=>`<div class="grp" onclick="setFilter('${k}')">
+          <div class="grp-ic" style="background:${GROUPS[k].color}">${svg(GROUPS[k].icon)}</div>
+          <div class="grp-main"><div class="n">${GROUPS[k].label}</div><div class="s">${groupSub(k)}</div></div>
+          <div class="grp-cnt tnum">${counts[k]}</div><span class="chev">${svg('chev')}</span></div>`).join('')}
+      </div></div>`:''}
+    <div class="rise" style="animation-delay:.12s">
+      ${showGroups?'<div class="sec-h"><h3>All animals</h3></div>':''}
+      <div class="stack" style="gap:9px">
+        ${list.map(animalRow).join('')||emptyBlock('cow','No animals match')}
+      </div>
+    </div>
+  </div>`;
+}
+function groupSub(k){
+  const members=state.animals.filter(a=>a.group===k);
+  if(k==='milking'){const y=members.reduce((s,a)=>s+(a.yield||0),0);return `${y} L/day · avg ${members.length?Math.round(y/members.length):0} L`;}
+  if(k==='dry'||k==='in_calf_heifer'){const p=members.filter(a=>derive(a).pregnant).length;return `${p} confirmed in-calf`;}
+  if(k==='bull')return 'Breeding sires';
+  return `${members.length} animal${members.length!==1?'s':''}`;
+}
+function animalRow(a){
+  const d=derive(a);
+  let state_='',cls='p-info';
+  if(d.open){state_='Open';cls='p-crit';}
+  else if(d.calving&&d.ageDays==null){}
+  else if(d.pregnant){const n=daysUntil(d.expCalving);state_=n<=40?`Due ${rel(n)}`:'In-calf';cls=n<=14?'p-warn':'p-good';}
+  else if(a.group==='milking'&&a.yield){state_=`${a.yield} L`;cls='p-info';}
+  if(isCalf(a)){state_=`${Math.floor(d.ageDays/7)}w old`;cls='p-info';}
+  const sub=[a.name?GROUPS[a.group].short:GROUPS[a.group].label, d.dam?`Dam ${d.dam}`:'', d.ai&&d.pregnant?`Calving ${fmtShort(d.expCalving)}`:''].filter(Boolean).join(' · ');
+  return `<div class="arow" onclick="go(null,'${a.id}')">
+    <div class="tag" style="background:${tagColor(a)}">${esc(a.tag)}</div>
+    <div class="arow-main"><div class="n">${esc(a.name||'Untagged')} ${a.name?`<small>${esc(a.tag)}</small>`:''}</div>
+      <div class="s">${esc(sub||GROUPS[a.group].label)}</div></div>
+    ${state_?`<span class="statepip ${cls}">${state_}</span>`:''}<span class="chev" style="color:var(--faint)">${svg('chev')}</span>
+  </div>`;
+}
+
+function vDetail(id){
+  const a=findA(id); if(!a)return vHerd();
+  const d=derive(a);
+  const g=GROUPS[a.group];
+  const kvs=[
+    ['Tag',a.tag],['Group',g.label],
+    ['Date of birth',d.dob?fmt(d.dob):'—'],['Age',d.dob?ageStr(d.ageDays):'—'],
+    ['Dam',a.dam||'—'],['Sire',a.sire||'—'],
+    ['Sex',a.sex==='F'?'Female':'Male'],
+  ];
+  if(a.group==='milking')kvs.push(['Daily yield',a.yield?`${a.yield} L`:'—']);
+  const tl=buildTimeline(a,d);
+  const acts= a.sex==='F'&&a.group!=='bull';
+  return `<div class="view stack">
+    <div class="a-hero rise" style="background:linear-gradient(140deg,${tagColor(a)},color-mix(in srgb,${tagColor(a)} 60%,#000))">
+      <div class="tagbig">${esc(a.tag)}${a.sex==='M'?' ♂':' ♀'}</div>
+      <h2>${esc(a.name||'Untagged '+g.short)}</h2>
+      <span class="grpbadge">${svg(g.icon)} ${g.label}</span>
+    </div>
+
+    ${canEdit()?`<div class="btn-row rise" style="animation-delay:.04s">
+      <button class="btn btn-pri" onclick="openActions('${a.id}')">${svg('plus')} Record event</button>
+      <button class="btn btn-ghost" onclick="openEdit('${a.id}')">${svg('edit')} Edit details</button>
+    </div>`:roBanner()}
+
+    <div class="rise" style="animation-delay:.08s"><div class="kv">
+      ${kvs.map(([k,v])=>`<div><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join('')}
+    </div></div>
+
+    ${tl.length?`<div class="rise" style="animation-delay:.12s">
+      <div class="sec-h"><h3>${acts?'Reproduction timeline':'Lifecycle'}</h3></div>
+      <div class="card pad"><div class="tl">${tl.map(tlItem).join('')}</div></div>
+    </div>`:''}
+
+    ${a.events&&a.events.length?`<div class="rise" style="animation-delay:.16s">
+      <div class="sec-h"><h3>Event log</h3></div>
+      <div class="card pad">${a.events.slice().reverse().map(e=>`<div class="log-item">
+        <span class="ld">${fmtShort(parseD(e.date))}</span><span class="lt"><b>${esc(e.type)}</b>${e.note?' · '+esc(e.note):''}</span></div>`).join('')}</div>
+    </div>`:''}
+  </div>`;
+}
+function ageStr(days){ if(days<60)return `${days} days`; if(days<730)return `${Math.floor(days/30)} months`; return `${(days/365).toFixed(1)} years`; }
+
+function buildTimeline(a,d){
+  const items=[];
+  const st=(date,done)=>{ if(done)return'done'; const n=daysUntil(date); return n<0?'overdue':n===0?'due':n<=7?'soon':'upcoming'; };
+  if(a.dob&&isCalf(a)){
+    items.push({ic:'baby',label:'Born',date:d.dob,state:'done',note:a.dam?`Dam ${a.dam}`:''});
+    items.push({ic:a.flags.dehorned&&a.flags.dehornMethod==='iron'?'flame':'scissors',label:a.flags.dehorned?`Dehorned (${a.flags.dehornMethod})`:'Dehorning',
+      date:a.flags.dehorned?d.dehornPaste:(daysUntil(d.dehornPaste)<-4?d.dehornIron:d.dehornPaste),
+      state:st(d.dehornPaste,a.flags.dehorned),note:a.flags.dehorned?'':(daysUntil(d.dehornPaste)<-4?'Paste window passed → 4-wk hot iron':'Day 10 · dehorning paste')});
+    items.push({ic:'cert',label:a.flags.registered?'Registered':'Birth registration',date:d.reg,state:st(d.reg,a.flags.registered),note:'Place of birth · 1 month'});
+    items.push({ic:'milk',label:a.flags.weaned?'Weaned':'Weaning',date:d.wean,state:st(d.wean,a.flags.weaned),note:'12 weeks'});
+    return items;
+  }
+  if(!a.aiDate)return items;
+  items.push({ic:'syringe',label:'Insemination (AI)',date:d.ai,state:'done',note:a.sire?`Sire ${a.sire}`:''});
+  items.push({ic:'heart',label:'Heat watch',date:d.heat,state:d.pd1r?'done':st(d.heat,false),note:'21 days post-AI'});
+  items.push({ic:'syringe',label:d.pd1r?`45-day PD · ${d.pd1r}`:'45-day pregnancy check',date:d.pd1,state:st(d.pd1,!!d.pd1r),note:d.pd1r?'':'Confirm positive / open'});
+  if(d.open){items.push({ic:'refresh',label:'Returned open — re-inseminate',date:addDays(d.ai,46),state:'overdue',note:'Repeat AI cycle'});return items;}
+  if(d.pregnant){
+    items.push({ic:'syringe',label:d.pd2r?`180-day re-check · ${d.pd2r}`:'180-day re-check',date:d.pd2,state:st(d.pd2,!!d.pd2r),note:'Confirm pregnancy holds'});
+    items.push({ic:'drop',label:'Dry off',date:d.dryOff,state:st(d.dryOff,a.group==='dry'||!!a.calvingDate),note:'60 days before calving'});
+    items.push({ic:'seed',label:'Steam up',date:d.steamUp,state:st(d.steamUp,!!a.calvingDate),note:'14 days out · move to steam-up group'});
+    items.push({ic:'baby',label:a.calvingDate?'Calved':'Expected calving',date:a.calvingDate?d.calving:d.expCalving,state:a.calvingDate?'done':st(d.expCalving,false),note:a.calvingDate?'Recorded by manager':'AI + 283 days'});
+  }
+  return items;
+}
+function tlItem(it){
+  return `<div class="tl-item"><div class="tl-line"><div class="tl-dot s-${it.state}">${svg(it.state==='done'?'check':it.ic,2.2)}</div><div class="tl-rod"></div></div>
+    <div class="tl-body"><div class="tt">${esc(it.label)} ${it.state!=='done'&&it.state!=='upcoming'?`<span class="pill ${it.state==='overdue'?'p-crit':it.state==='due'?'p-warn':'p-info'}">${rel(daysUntil(it.date))}</span>`:''}</div>
+    <div class="td">${fmt(it.date)}${it.state==='upcoming'?' · '+rel(daysUntil(it.date)):''}</div>${it.note?`<div class="tn">${esc(it.note)}</div>`:''}</div></div>`;
+}
+
+function vAlerts(){
+  const alerts=buildAlerts();
+  const buckets={};
+  alerts.forEach(a=>{const b=bucketOf(a.due);(buckets[b]=buckets[b]||[]).push(a);});
+  const order=['Overdue','Today','This week','Next 30 days','Later'];
+  return `<div class="view stack">
+    ${canEdit()?'':roBanner()}
+    ${alerts.length?order.filter(b=>buckets[b]).map((b,i)=>`<div class="rise" style="animation-delay:${i*.05}s">
+      <div class="sec-h"><h3>${b}</h3><span class="sub" style="margin:0">${buckets[b].length}</span></div>
+      <div class="stack" style="gap:9px">${buckets[b].map(alertLine).join('')}</div></div>`).join('')
+      :`<div class="card pad rise">${emptyBlock('check','You\\'re all caught up — no tasks due')}</div>`}
+  </div>`;
+}
+
+function vCalendar(){
+  const alerts=buildAlerts().filter(a=>a.due>=0).sort((a,b)=>a.due-b.due);
+  const byDay={};
+  alerts.forEach(a=>{const key=iso(a.date);(byDay[key]=byDay[key]||[]).push(a);});
+  const days=Object.keys(byDay).sort();
+  return `<div class="view stack">
+    ${days.length?days.map((k,i)=>{const d=parseD(k);return `<div class="cal-day rise" style="animation-delay:${Math.min(i*.04,.3)}s">
+      <div class="cal-date"><b>${d.getDate()} ${MON[d.getMonth()]}</b><span>${DOW[d.getDay()]} · ${rel(daysUntil(d))}</span></div>
+      <div class="stack" style="gap:9px">${byDay[k].map(alertLine).join('')}</div></div>`;}).join('')
+      :`<div class="card pad rise">${emptyBlock('cal','Nothing scheduled ahead')}</div>`}
+  </div>`;
+}
+
+function vMore(){
+  const total=state.animals.length;
+  return `<div class="view stack">
+    <div class="rise"><div class="sec-h"><h3>Your role</h3></div>
+    <div class="stack" style="gap:10px">
+      ${Object.entries(ROLES).map(([k,r])=>`<button class="role-opt ${S.role===k?'on':''}" onclick="setRole('${k}')">
+        <div class="ri">${svg(r.icon)}</div><div class="rt"><b>${r.nm}</b><p>${r.desc}</p></div>
+        <span class="rck">${svg('check')}</span></button>`).join('')}
+    </div></div>
+
+    <div class="rise" style="animation-delay:.06s"><div class="sec-h"><h3>Modules</h3></div>
+    <div class="card lgrp">
+      ${PILLARS.map(p=>`<div class="li" ${p.on?`onclick="go('herd')"`:`onclick="toast('${p.nm} — coming soon','info')"`} style="cursor:pointer">
+        <div class="li-ic" style="font-size:16px">${p.em}</div>
+        <div class="li-t"><b>${p.nm}</b><span>${p.on?'Active · dairy herd management':'Coming soon'}</span></div>
+        <span class="chev">${p.on?svg('chev'):svg('clock')}</span></div>`).join('')}
+    </div></div>
+
+    <div class="rise" style="animation-delay:.12s"><div class="sec-h"><h3>Farm</h3></div>
+    <div class="card lgrp">
+      <div class="li"><div class="li-ic">${svg('cow')}</div><div class="li-t"><b>${total} animals on record</b><span>${state.animals.filter(a=>a.group==='milking').length} milking · ${state.animals.filter(a=>derive(a).pregnant).length} in-calf</span></div></div>
+      <div class="li" onclick="openCensus()" style="cursor:pointer"><div class="li-ic">${svg('refresh')}</div><div class="li-t"><b>Monthly census</b><span>${state.census?'Last confirmed this month':'Due now'}</span></div><span class="chev">${svg('chev')}</span></div>
+      <div class="li" onclick="toggleTheme()" style="cursor:pointer"><div class="li-ic">${svg('gear')}</div><div class="li-t"><b>Appearance</b><span>Toggle light / dark</span></div><span class="chev">${svg('chev')}</span></div>
+      ${canEdit()?`<div class="li" onclick="resetDemo()" style="cursor:pointer"><div class="li-ic">${svg('trash')}</div><div class="li-t"><b>Reset demo data</b><span>Restore the sample herd</span></div><span class="chev">${svg('chev')}</span></div>`:''}
+    </div></div>
+    <div style="text-align:center;font-size:11px;color:var(--faint);margin-top:4px">Papraz v1 · built for dairy operations</div>
+  </div>`;
+}
+function roBanner(){return `<div class="ro-ban rise">${svg('eye')} Read-only · switch to Farm Manager in More to make changes</div>`;}
+
+/* ========================= ROUTER ========================= */
+function render(){
+  renderHeader(); renderNav();
+  let html;
+  if(S.detail) html=vDetail(S.detail);
+  else html={home:vHome,herd:vHerd,alerts:vAlerts,calendar:vCalendar,more:vMore}[S.tab]();
+  view.innerHTML=html;
+  // post-render animations
+  requestAnimationFrame(()=>{
+    view.querySelectorAll('.cu').forEach(countUp);
+    view.querySelectorAll('.rc').forEach(c=>{setTimeout(()=>c.style.strokeDashoffset=c.dataset.off,120);});
+    view.querySelectorAll('.bar i[data-w]').forEach(b=>{setTimeout(()=>b.style.width=b.dataset.w+'%',120);});
+  });
+  // FAB
+  const showFab=canEdit()&&!S.detail&&(S.tab==='herd');
+  fab.hidden=!showFab;
+  if(showFab)fab.innerHTML=svg('plus');
+}
+function go(tab,detail){
+  if(detail!==undefined){S.detail=detail;}
+  else{S.tab=tab;S.detail=null;S.search='';}
+  scroll.scrollTop=0; hdr.classList.remove('scrolled');
+  view.classList.remove('slide'); void view.offsetWidth;
+  render();
+}
+function back(){S.detail=null;scroll.scrollTop=0;render();}
+window.go=go;window.back=back;
+
+/* ========================= INTERACTIONS ========================= */
+function onSearch(v){S.search=v; const sc=scroll.scrollTop; render(); const inp=$('#hsearch'); if(inp){inp.focus();inp.setSelectionRange(v.length,v.length);} scroll.scrollTop=sc;}
+function setFilter(k){S.herdFilter=k;render();}
+window.onSearch=onSearch;window.setFilter=setFilter;
+function setRole(k){S.role=k;save();toast(`Viewing as ${ROLES[k].nm}`,'info');render();}
+window.setRole=setRole;
+function toggleTheme(){
+  const cur=document.documentElement.getAttribute('data-theme');
+  const dark=cur?cur==='dark':matchMedia('(prefers-color-scheme:dark)').matches;
+  document.documentElement.setAttribute('data-theme',dark?'light':'dark');
+  try{localStorage.setItem('papraz.theme',dark?'light':'dark');}catch(e){}
+}
+window.toggleTheme=toggleTheme;
+function resetDemo(){state.animals=seed();state.census=null;save();toast('Demo herd restored','good');go('home');}
+window.resetDemo=resetDemo;
+
+/* ---- toast ---- */
+let toastT;
+function toast(msg,kind){
+  const w=$('#toasts'); const el=document.createElement('div'); el.className='toast';
+  el.innerHTML=`${kind==='good'?svg('check'):kind==='warn'?svg('warn'):svg('info')}<span>${esc(msg)}</span>`;
+  if(kind==='warn')el.querySelector('svg').style.color='var(--warn)';
+  if(kind==='info')el.querySelector('svg').style.color='var(--info)';
+  w.appendChild(el); requestAnimationFrame(()=>el.classList.add('show'));
+  setTimeout(()=>{el.classList.remove('show');setTimeout(()=>el.remove(),300);},2600);
+}
+window.toast=toast;
+
+/* ========================= SHEETS ========================= */
+const scrim=$('#scrim'), sheet=$('#sheet');
+function openSheet(title,body){
+  sheet.innerHTML=`<div class="sheet-grab"></div><div class="sheet-h"><h3>${esc(title)}</h3><button onclick="closeSheet()">${svg('x')}</button></div><div class="sheet-body">${body}</div>`;
+  scrim.hidden=false; sheet.hidden=false;
+  requestAnimationFrame(()=>{scrim.classList.add('show');sheet.classList.add('show');});
+}
+function closeSheet(){scrim.classList.remove('show');sheet.classList.remove('show');setTimeout(()=>{scrim.hidden=true;sheet.hidden=true;sheet.innerHTML='';},340);}
+window.closeSheet=closeSheet;
+scrim.addEventListener('click',closeSheet);
+
+function guard(){ if(!canEdit()){toast('Read-only — switch to Farm Manager','warn');return false;} return true; }
+
+/* ---- quick actions menu ---- */
+function openActions(id){
+  if(!guard())return;
+  const a=findA(id),d=derive(a); const acts=[];
+  const btn=(ic,color,t,s,fn)=>`<button class="quick-act" onclick="${fn}"><div class="qi" style="background:${prIcBg(color)};color:${prIcColor(color)}">${svg(ic)}</div><div><b>${t}</b><span>${s}</span></div></button>`;
+  if(isCalf(a)){
+    if(!a.flags.dehorned)acts.push(btn('scissors','warn','Record dehorning','Day 10 paste or hot iron',`openDehorn('${id}')`));
+    if(!a.flags.registered)acts.push(btn('cert','info','Register birth','Certificate & place of birth',`markFlag('${id}','registered','Registered — birth certificate issued')`));
+    if(!a.flags.weaned)acts.push(btn('milk','info','Mark weaned','12 weeks',`markFlag('${id}','weaned','Calf weaned at 12 weeks')`));
+  } else if(a.sex==='F'&&a.group!=='bull'){
+    if(!a.aiDate||d.open)acts.push(btn('syringe','info','Record insemination','Log AI date & sire',`openAI('${id}')`));
+    if(a.aiDate&&!d.pd1r)acts.push(btn('syringe','warn','45-day PD result','Confirm positive / open',`openPD('${id}',45)`));
+    if(d.pregnant&&!d.pd2r)acts.push(btn('syringe','info','180-day re-check','Confirm pregnancy holds',`openPD('${id}',180)`));
+    if(d.pregnant&&a.group==='milking')acts.push(btn('drop','warn','Dry off','Move to dry group',`doDryOff('${id}')`));
+    if(d.pregnant&&!a.calvingDate)acts.push(btn('baby','crit','Record calving','Delivery date & calf tag',`openCalving('${id}')`));
+  }
+  acts.push(btn('note','info','Log a note','Observation or treatment',`openNote('${id}')`));
+  openSheet('Record event · '+a.tag, acts.join(''));
+}
+window.openActions=openActions;
+
+function openEdit(id){
+  if(!guard())return;
+  const a=id?findA(id):null;
+  const groupOpts=groupKeys.map(k=>`<option value="${k}" ${a&&a.group===k?'selected':''}>${GROUPS[k].label}</option>`).join('');
+  openSheet(a?'Edit '+a.tag:'Add animal',`
+    <div class="row2"><div class="field"><label>Tag / ID</label><input id="f_tag" value="${a?esc(a.tag):''}" placeholder="e.g. A142"></div>
+    <div class="field"><label>Name (optional)</label><input id="f_name" value="${a?esc(a.name||''):''}" placeholder="e.g. Bramble"></div></div>
+    <div class="field"><label>Group</label><select id="f_group">${groupOpts}</select></div>
+    <div class="row2"><div class="field"><label>Sex</label><select id="f_sex"><option value="F" ${!a||a.sex==='F'?'selected':''}>Female</option><option value="M" ${a&&a.sex==='M'?'selected':''}>Male</option></select></div>
+    <div class="field"><label>Date of birth</label><input id="f_dob" type="date" value="${a?esc(a.dob||''):''}"></div></div>
+    <div class="row2"><div class="field"><label>Dam (tag)</label><input id="f_dam" value="${a?esc(a.dam||''):''}" placeholder="Mother tag"></div>
+    <div class="field"><label>Sire / bull</label><input id="f_sire" value="${a?esc(a.sire||''):''}" placeholder="Bull"></div></div>
+    <div class="field" id="yieldField" ${a&&a.group==='milking'||!a?'':'style="display:none"'}><label>Daily yield (L)</label><input id="f_yield" type="number" value="${a?a.yield||'':''}" placeholder="0"></div>
+    <button class="btn btn-pri" onclick="saveAnimal('${id||''}')">${svg('check')} ${a?'Save changes':'Add to herd'}</button>`);
+}
+window.openEdit=openEdit;
+function saveAnimal(id){
+  const tag=$('#f_tag').value.trim(); if(!tag){toast('Tag is required','warn');return;}
+  const data={tag,name:$('#f_name').value.trim(),group:$('#f_group').value,sex:$('#f_sex').value,
+    dob:$('#f_dob').value||null,dam:$('#f_dam').value.trim()||null,sire:$('#f_sire').value.trim()||null,
+    yield:+($('#f_yield')?.value||0)};
+  if(id){Object.assign(findA(id),data);toast('Animal updated','good');}
+  else{ if(state.animals.some(a=>a.id===tag)){toast('Tag already exists','warn');return;}
+    state.animals.push(Object.assign({id:tag,pd:[],calvingDate:null,aiDate:null,flags:{dehorned:false,dehornMethod:null,registered:false,weaned:false},events:[]},data));
+    toast('Added to herd','good'); }
+  save();closeSheet();render();
+}
+window.saveAnimal=saveAnimal;
+
+/* ---- AI ---- */
+function openAI(id){
+  openSheet('Record insemination · '+findA(id).tag,`
+    <div class="field"><label>AI date</label><input id="ai_date" type="date" value="${iso(today())}"></div>
+    <div class="field"><label>Sire / bull used</label><input id="ai_sire" value="${esc(findA(id).sire||'')}" placeholder="e.g. Titan"></div>
+    <p class="muted" style="font-size:12px;margin:0 2px 14px">Papraz will auto-schedule the heat watch (+21d), 45-day & 180-day checks, dry-off, steam-up and expected calving (+283d).</p>
+    <button class="btn btn-pri" onclick="saveAI('${id}')">${svg('syringe')} Log AI & schedule</button>`);
+}
+window.openAI=openAI;
+function saveAI(id){
+  const a=findA(id);a.aiDate=$('#ai_date').value;a.sire=$('#ai_sire').value.trim()||a.sire;a.pd=[];a.calvingDate=null;
+  if(a.group==='bulling_heifer')a.group='bulling_heifer';
+  a.events.push({date:a.aiDate,type:'Insemination',note:a.sire?'Sire '+a.sire:''});
+  save();closeSheet();toast('AI logged — schedule set','good');render();
+}
+window.saveAI=saveAI;
+
+/* ---- PD ---- */
+let pdPick=null;
+function openPD(id,day){
+  pdPick=null;
+  openSheet(`${day}-day pregnancy check · ${findA(id).tag}`,`
+    <div class="field"><label>Result</label><div class="opt-grid">
+      <button class="opt pos" id="pd_pos" onclick="pickPD('positive')">✓ Positive</button>
+      <button class="opt neg" id="pd_neg" onclick="pickPD('negative')">✗ Open</button></div></div>
+    <div class="field"><label>Check date</label><input id="pd_date" type="date" value="${iso(today())}"></div>
+    <p class="muted" style="font-size:12px;margin:0 2px 14px">A positive result confirms the pregnancy and schedules dry-off & calving. An open result restarts the insemination cycle.</p>
+    <button class="btn btn-pri" onclick="savePD('${id}',${day})">${svg('check')} Confirm result</button>`);
+}
+window.openPD=openPD;
+function pickPD(v){pdPick=v;$('#pd_pos').classList.toggle('on',v==='positive');$('#pd_neg').classList.toggle('on',v==='negative');}
+window.pickPD=pickPD;
+function savePD(id,day){
+  if(!pdPick){toast('Select a result','warn');return;}
+  const a=findA(id);const date=$('#pd_date').value;
+  a.pd=a.pd.filter(p=>p.day!==day);a.pd.push({day,result:pdPick,date});
+  a.events.push({date,type:`${day}-day PD`,note:pdPick==='positive'?'Confirmed in-calf':'Open — returned'});
+  if(pdPick==='positive'&&day===45){ if(a.group==='bulling_heifer')a.group='in_calf_heifer'; }
+  save();closeSheet();
+  toast(pdPick==='positive'?'Confirmed in-calf':'Marked open — re-breed scheduled',pdPick==='positive'?'good':'warn');render();
+}
+window.savePD=savePD;
+function reinseminate(id){openAI(id);}
+window.reinseminate=reinseminate;
+
+/* ---- dry off ---- */
+function doDryOff(id){const a=findA(id);a.group='dry';a.yield=0;a.events.push({date:iso(today()),type:'Dried off',note:'Moved to dry group'});save();closeSheet();toast('Moved to dry group','good');render();}
+window.doDryOff=doDryOff;
+
+/* ---- calving ---- */
+function openCalving(id){
+  openSheet('Record calving · '+findA(id).tag,`
+    <div class="field"><label>True calving date</label><input id="cv_date" type="date" value="${iso(today())}"></div>
+    <div class="row2"><div class="field"><label>Calf tag</label><input id="cv_tag" placeholder="e.g. C230"></div>
+    <div class="field"><label>Calf sex</label><select id="cv_sex"><option value="F">Female</option><option value="M">Male</option></select></div></div>
+    <div class="field"><label>Place of birth (optional)</label><input id="cv_place" placeholder="e.g. Maternity shed"></div>
+    <p class="muted" style="font-size:12px;margin:0 2px 14px">The calf is added to the herd with its dehorning (day 10), registration (1 month) and weaning (12 weeks) reminders scheduled automatically.</p>
+    <button class="btn btn-pri" onclick="saveCalving('${id}')">${svg('baby')} Record calving</button>`);
+}
+window.openCalving=openCalving;
+function saveCalving(id){
+  const a=findA(id);const date=$('#cv_date').value;const ctag=$('#cv_tag').value.trim();const csex=$('#cv_sex').value;
+  a.calvingDate=date; a.group='milking'; if(!a.yield)a.yield=18;
+  a.events.push({date,type:'Calving',note:ctag?`Live ${csex==='F'?'heifer':'bull'} calf — tag ${ctag}`:'Calved'});
+  if(ctag&&!state.animals.some(x=>x.id===ctag)){
+    state.animals.push({id:ctag,tag:ctag,name:'',group:csex==='F'?'heifer_u1':'bull_calf',sex:csex,dob:date,dam:a.tag,sire:a.sire||null,
+      aiDate:null,pd:[],calvingDate:null,yield:0,flags:{dehorned:false,dehornMethod:null,registered:false,weaned:false},
+      events:[{date,type:'Born',note:'Dam '+a.tag}]});
+  }
+  save();closeSheet();toast('Calving recorded · calf added','good');render();
+}
+window.saveCalving=saveCalving;
+
+/* ---- dehorn ---- */
+function openDehorn(id){
+  const a=findA(id),d=derive(a);const missed=daysUntil(d.dehornPaste)<-4;
+  openSheet('Record dehorning · '+a.tag,`
+    <div class="field"><label>Method</label><div class="opt-grid">
+      <button class="opt ${missed?'':'on'}" id="dh_paste" onclick="pickDh('paste')">Paste (day 10)</button>
+      <button class="opt ${missed?'on':''}" id="dh_iron" onclick="pickDh('iron')">Hot iron (4 wk)</button></div></div>
+    <button class="btn btn-pri" onclick="saveDehorn('${id}')">${svg('check')} Mark dehorned</button>`);
+  dhPick=missed?'iron':'paste';
+}
+window.openDehorn=openDehorn;
+let dhPick='paste';
+function pickDh(v){dhPick=v;$('#dh_paste').classList.toggle('on',v==='paste');$('#dh_iron').classList.toggle('on',v==='iron');}
+window.pickDh=pickDh;
+function saveDehorn(id){const a=findA(id);a.flags.dehorned=true;a.flags.dehornMethod=dhPick;a.events.push({date:iso(today()),type:'Dehorned',note:dhPick==='paste'?'Dehorning paste':'Hot iron'});save();closeSheet();toast('Dehorning recorded','good');render();}
+window.saveDehorn=saveDehorn;
+
+function markFlag(id,flag,msg){const a=findA(id);a.flags[flag]=true;a.events.push({date:iso(today()),type:flag==='registered'?'Registered':'Weaned',note:''});save();closeSheet();toast(msg,'good');render();}
+window.markFlag=markFlag;
+
+/* ---- note ---- */
+function openNote(id){
+  openSheet('Log a note · '+findA(id).tag,`
+    <div class="field"><label>Note</label><input id="nt_text" placeholder="Observation, treatment, lameness…"></div>
+    <button class="btn btn-pri" onclick="saveNote('${id}')">${svg('note')} Save note</button>`);
+}
+window.openNote=openNote;
+function saveNote(id){const t=$('#nt_text').value.trim();if(!t){toast('Write something first','warn');return;}findA(id).events.push({date:iso(today()),type:'Note',note:t});save();closeSheet();toast('Note saved','good');render();}
+window.saveNote=saveNote;
+
+/* ---- census ---- */
+function openCensus(){
+  const counts={}; groupKeys.forEach(k=>counts[k]=state.animals.filter(a=>a.group===k).length);
+  openSheet('Monthly herd census',`
+    <p class="muted" style="font-size:12.5px;margin:0 2px 14px">Animals move between groups each month — calves grow, heifers get in-calf, cows dry off. Confirm this month's counts to clear the census reminder.</p>
+    <div class="card lgrp" style="margin-bottom:16px">
+      ${groupKeys.map(k=>`<div class="li"><div class="li-ic" style="background:${GROUPS[k].color};color:#fff">${svg(GROUPS[k].icon)}</div>
+      <div class="li-t"><b>${GROUPS[k].label}</b><span>${groupSub(k)}</span></div><div class="grp-cnt tnum" style="font-size:20px">${counts[k]}</div></div>`).join('')}
+    </div>
+    ${canEdit()?`<button class="btn btn-pri" onclick="confirmCensus()">${svg('check')} Confirm census for this month</button>`:`<div class="ro-ban">${svg('eye')} Read-only — a manager confirms the census</div>`}`);
+}
+window.openCensus=openCensus;
+function confirmCensus(){const T=today();state.census=`${T.getFullYear()}-${T.getMonth()}`;save();closeSheet();toast('Census confirmed for this month','good');render();}
+window.confirmCensus=confirmCensus;
+
+/* ========================= INIT ========================= */
+try{const t=localStorage.getItem('papraz.theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}
+scroll.addEventListener('scroll',()=>{hdr.classList.toggle('scrolled',scroll.scrollTop>6);});
+fab.addEventListener('click',()=>openEdit(null));
+load(); render();
+</script>
