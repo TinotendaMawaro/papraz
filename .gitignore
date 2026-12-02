@@ -29,3 +29,5 @@ yarn-error.log*
 # vscode AI rules
 .github/instructions/codacy.instructions.md
 /dev-server.log
+
+.vercel

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import { login } from "./actions";
@@ -36,7 +37,7 @@ export default function LoginForm() {
     <div className="login-wrap">
       <div className="login-card">
         <div className="login-brand">
-          <div className="logo"><Icon name="leaf" /></div>
+          <div className="logo glow"><Icon name="leaf" /></div>
           <div style={{ textAlign: "center" }}>
             <b>Papraz</b>
             <span>Farm Operating System</span>
@@ -69,6 +70,10 @@ export default function LoginForm() {
             </button>
           ))}
           <div style={{ fontSize: 11, color: "var(--faint)", marginTop: 6 }}>All demo passwords: <span className="mono">papraz123</span></div>
+        </div>
+
+        <div style={{ textAlign: "center", fontSize: 13, color: "var(--muted)", marginTop: 16 }}>
+          New here? <Link href="/signup" style={{ color: "var(--primary)", fontWeight: 600 }}>Create your farm account</Link>
         </div>
       </div>
     </div>

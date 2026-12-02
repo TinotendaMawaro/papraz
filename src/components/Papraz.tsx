@@ -8,6 +8,8 @@ import NutritionFeed from "@/components/NutritionFeed";
 import MilkQuality from "@/components/MilkQuality";
 import * as act from "@/lib/actions";
 import { doSignOut } from "@/lib/session-actions";
+import Splash from "@/components/Splash";
+import Tour from "@/components/Tour";
 import {
   Animal, Alert, GroupKey, HealthRec, DrugRec, FeedItem, GROUPS, groupKeys, derive, isCalf, buildAlerts, dueMove,
   parseD, fmt, fmtShort, rel, daysUntil, bucketOf, ageStr, MON, DOW, todayD, iso,
@@ -15,7 +17,10 @@ import {
 
 type Role = "MANAGER" | "CEO" | "VIEWER";
 type FarmData = { animals: Animal[]; census: string | null; health: HealthRec[]; drugs: DrugRec[]; feeds: FeedItem[] };
-type Props = { user: { name: string; email: string; role: Role }; farmName: string; initial: FarmData };
+type Props = {
+  user: { name: string; email: string; role: Role }; farmName: string; initial: FarmData;
+  avatar?: string | null; welcome?: boolean; showTour?: boolean; subDaysLeft?: number | null; subStatus?: string;
+};
 type Tab = "home" | "herd" | "milk" | "quality" | "health" | "feed" | "alerts" | "calendar" | "more";
 type Sheet = { kind: string; animalId?: string } | null;
 type Toast = { msg: string; kind: "good" | "warn" | "info" } | null;
@@ -64,7 +69,7 @@ function Ring({ pct, total }: { pct: number; total: number }) {
   );
 }
 
-export default function Papraz({ user, farmName, initial }: Props) {
+export default function Papraz({ user, farmName, initial, avatar, welcome, showTour, subDaysLeft, subStatus }: Props) {
   const [animals, setAnimals] = useState<Animal[]>(initial.animals);
   const [census, setCensus] = useState<string | null>(initial.census);
   const [health, setHealth] = useState<HealthRec[]>(initial.health);
@@ -80,6 +85,13 @@ export default function Papraz({ user, farmName, initial }: Props) {
   const [busy, setBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [showSplash, setShowSplash] = useState(!!welcome);
+  const [signingOut, setSigningOut] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  useEffect(() => { if (welcome) { const t = setTimeout(() => setShowSplash(false), 1900); return () => clearTimeout(t); } }, [welcome]);
+  useEffect(() => { if (showTour) { const t = setTimeout(() => setTourOpen(true), welcome ? 2100 : 500); return () => clearTimeout(t); } }, [showTour, welcome]);
+  function signOutWithSplash() { setSigningOut(true); setTimeout(() => { doSignOut(); }, 1100); }
 
   const canEdit = user.role === "MANAGER";
   const find = (id: string) => animals.find((a) => a.id === id);
@@ -327,7 +339,17 @@ export default function Papraz({ user, farmName, initial }: Props) {
         </div>
       </div>
 
-      <div className="rise" style={{ animationDelay: ".12s" }}>
+      <div className="rise" style={{ animationDelay: ".11s" }}>
+        <div className="sec-h"><h3>Account</h3>{subStatus === "trial" && <span className="pill p-info">{subDaysLeft ?? 0}d trial left</span>}{subStatus === "active" && <span className="pill p-good">Subscribed</span>}</div>
+        <div className="card lgrp">
+          <a className="li" href="/account"><div className="li-ic avatar-ic">{avatar ? <img src={avatar} alt="" /> : <Icon name="user" />}</div><div className="li-t"><b>{user.name || "Your profile"}</b><span>{user.email} · {ROLE_INFO[user.role].nm}</span></div><span className="chev"><Icon name="chev" /></span></a>
+          <a className="li" href="/account?tab=company"><div className="li-ic"><Icon name="home" /></div><div className="li-t"><b>Company & settings</b><span>{farmName}</span></div><span className="chev"><Icon name="chev" /></span></a>
+          {user.role === "CEO" && <a className="li" href="/account?tab=team"><div className="li-ic"><Icon name="cow" /></div><div className="li-t"><b>Team</b><span>Add managers & viewers</span></div><span className="chev"><Icon name="chev" /></span></a>}
+          <a className="li" href="/account?tab=billing"><div className="li-ic"><Icon name="check" /></div><div className="li-t"><b>Billing & subscription</b><span>${4}/month · ClicknPay</span></div><span className="chev"><Icon name="chev" /></span></a>
+        </div>
+      </div>
+
+      <div className="rise" style={{ animationDelay: ".13s" }}>
         <div className="sec-h"><h3>{farmName}</h3></div>
         <div className="card lgrp">
           <div className="li"><div className="li-ic"><Icon name="cow" /></div><div className="li-t"><b>{total} animals on record</b><span>{milking.length} milking · {pregnant} in-calf</span></div></div>
@@ -336,8 +358,10 @@ export default function Papraz({ user, farmName, initial }: Props) {
           <button className="li" onClick={() => goTab("health")}><div className="li-ic"><Icon name="steth" /></div><div className="li-t"><b>Health & vet</b><span>Vaccinations, deworming, dipping & drug store</span></div><span className="chev"><Icon name="chev" /></span></button>
           <button className="li" onClick={() => goTab("feed")}><div className="li-ic"><Icon name="wheat" /></div><div className="li-t"><b>Nutrition & feed</b><span>Daily rations, stock balance & feed store</span></div><span className="chev"><Icon name="chev" /></span></button>
           <button className="li" onClick={() => setSheet({ kind: "census" })}><div className="li-ic"><Icon name="refresh" /></div><div className="li-t"><b>Monthly census</b><span>{census === `${todayD().getFullYear()}-${todayD().getMonth()}` ? "Confirmed this month" : "Due now"}</span></div><span className="chev"><Icon name="chev" /></span></button>
+          <button className="li" onClick={() => setTourOpen(true)}><div className="li-ic"><Icon name="info" /></div><div className="li-t"><b>Replay tour</b><span>Walkthrough of Papraz</span></div><span className="chev"><Icon name="chev" /></span></button>
           <button className="li" onClick={toggleTheme}><div className="li-ic"><Icon name="gear" /></div><div className="li-t"><b>Appearance</b><span>Toggle light / dark</span></div><span className="chev"><Icon name="chev" /></span></button>
-          <button className="li" onClick={() => doSignOut()}><div className="li-ic"><Icon name="logout" /></div><div className="li-t"><b>Sign out</b><span>End this session</span></div><span className="chev"><Icon name="chev" /></span></button>
+          <a className="li" href="/legal"><div className="li-ic"><Icon name="cert" /></div><div className="li-t"><b>Terms & policies</b><span>Privacy, billing & refunds</span></div><span className="chev"><Icon name="chev" /></span></a>
+          <button className="li" onClick={signOutWithSplash}><div className="li-ic"><Icon name="logout" /></div><div className="li-t"><b>Sign out</b><span>End this session</span></div><span className="chev"><Icon name="chev" /></span></button>
         </div>
       </div>
       <div style={{ textAlign: "center", fontSize: 11, color: "var(--faint)", marginTop: 4 }}>Papraz v1 · TiDB · built for dairy operations</div>
@@ -366,6 +390,9 @@ export default function Papraz({ user, farmName, initial }: Props) {
 
   return (
     <div className="shell">
+      {showSplash && <Splash label={`Welcome${user.name ? ", " + user.name.split(" ")[0] : ""}`} sub={farmName} />}
+      {signingOut && <Splash label="Signing out…" sub="See you soon" />}
+      {tourOpen && <Tour onClose={() => setTourOpen(false)} />}
       <aside className="sidebar">
         <div className="sb-brand"><div className="logo"><Icon name="leaf" /></div><div><b>Papraz</b><span>Farm OS</span></div></div>
         <nav className="sb-nav">
@@ -380,7 +407,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
             <div className="ri"><Icon name={ROLE_INFO[user.role].icon} /></div>
             <div className="ut"><b>{user.name || ROLE_INFO[user.role].nm}</b><span>{ROLE_INFO[user.role].nm}</span></div>
           </div>
-          <button className="sb-signout" onClick={() => doSignOut()}><Icon name="logout" /> Sign out</button>
+          <button className="sb-signout" onClick={signOutWithSplash}><Icon name="logout" /> Sign out</button>
           <div className="sb-farm">{farmName}</div>
         </div>
       </aside>

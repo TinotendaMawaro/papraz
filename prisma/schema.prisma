@@ -15,6 +15,13 @@ enum Role {
   VIEWER
 }
 
+enum SubStatus {
+  trial
+  active
+  expired
+  canceled
+}
+
 enum Grp {
   calf_pen // 0-3 months
   weaners // 3-6 months
@@ -47,21 +54,55 @@ enum HealthKind {
 model Farm {
   id        String   @id @default(cuid())
   name      String
-  createdAt DateTime @default(now())
+  // Company / account profile
+  ownerName String?
+  email     String?
+  phone     String?
+  address   String?
+  city      String?
+  country   String?
+  currency  String    @default("USD")
+  logo      String?   @db.LongText // base64 data URL
+  // Subscription
+  subStatus   SubStatus @default(trial)
+  trialEndsAt DateTime?
+  renewsAt    DateTime?
+  createdAt DateTime  @default(now())
   users     User[]
   animals   Animal[]
   censuses  Census[]
+  payments  Payment[]
+}
+
+model Payment {
+  id              String    @id @default(cuid())
+  farmId          String
+  farm            Farm      @relation(fields: [farmId], references: [id])
+  clientReference String    @unique
+  amount          Float     @default(4)
+  currency        String    @default("USD")
+  status          String    @default("PENDING") // PENDING | SUCCESS | FAILED
+  paymeUrl        String?   @db.Text
+  createdAt       DateTime  @default(now())
+  paidAt          DateTime?
+
+  @@index([farmId])
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  name         String?
-  passwordHash String
-  role         Role     @default(VIEWER)
-  farmId       String
-  farm         Farm     @relation(fields: [farmId], references: [id])
-  createdAt    DateTime @default(now())
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String?
+  passwordHash    String
+  role            Role      @default(VIEWER)
+  phone           String?
+  jobTitle        String?
+  avatar          String?   @db.LongText // base64 data URL
+  acceptedTermsAt DateTime?
+  tourDoneAt      DateTime?
+  farmId          String
+  farm            Farm      @relation(fields: [farmId], references: [id])
+  createdAt       DateTime  @default(now())
 
   @@index([farmId])
 }
