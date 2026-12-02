@@ -30,6 +30,7 @@ export function toDTO(a: DbAnimal): Animal {
     milkYield: a!.milkYield,
     flags: { dehorned: a!.dehorned, dehornMethod: a!.dehornMethod, registered: a!.registered, weaned: a!.weaned },
     placeOfBirth: a!.placeOfBirth,
+    moveSnoozeUntil: toISO(a!.moveSnoozeUntil),
     pd: a.pd.map((p) => ({ day: p.day, result: p.result, date: toISO(p.date)! })),
     events: a.events.map((e) => ({ date: toISO(e.date)!, type: e.type, note: e.note })),
   };

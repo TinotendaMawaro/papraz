@@ -2,8 +2,8 @@
 // All dates are "YYYY-MM-DD" strings so logic is identical everywhere.
 
 export type GroupKey =
-  | "milking" | "dry" | "in_calf_heifer" | "bulling_heifer"
-  | "heifer_u1" | "bull_calf" | "bull";
+  | "calf_pen" | "weaners" | "pre_bulling" | "bulling"
+  | "milking" | "dry" | "steam_up" | "bull";
 
 export type PdRec = { day: number; result: "positive" | "negative"; date: string };
 export type Evt = { date: string; type: string; note?: string | null };
@@ -22,6 +22,7 @@ export type Animal = {
   milkYield: number;
   flags: { dehorned: boolean; dehornMethod: string | null; registered: boolean; weaned: boolean };
   placeOfBirth: string | null;
+  moveSnoozeUntil: string | null;
   pd: PdRec[];
   events: Evt[];
 };
@@ -64,15 +65,34 @@ export function rel(n: number): string {
 }
 
 export const GROUPS: Record<GroupKey, { label: string; short: string; icon: string; color: string; order: number }> = {
-  milking:        { label: "Milking cows",       short: "Milking",     icon: "milk",  color: "var(--g-milk)",   order: 1 },
-  dry:            { label: "Dry cows",            short: "Dry",         icon: "drop",  color: "var(--g-dry)",    order: 2 },
-  in_calf_heifer: { label: "In-calf heifers",     short: "In-calf",     icon: "seed",  color: "var(--g-incalf)", order: 3 },
-  bulling_heifer: { label: "Bulling heifers",     short: "Bulling",     icon: "heart", color: "var(--g-bulling)",order: 4 },
-  heifer_u1:      { label: "Heifers under 1 yr",  short: "<1 yr",       icon: "baby",  color: "var(--g-u1)",     order: 5 },
-  bull_calf:      { label: "Bull calves",         short: "Bull calves", icon: "baby",  color: "var(--g-bcalf)",  order: 6 },
-  bull:           { label: "Bulls",               short: "Bulls",       icon: "cow",   color: "var(--g-bull)",   order: 7 },
+  calf_pen:     { label: "Calf pen (0–3 mo)",         short: "Calf pen",    icon: "baby",  color: "var(--g-bcalf)",  order: 1 },
+  weaners:      { label: "Weaners (3–6 mo)",          short: "Weaners",     icon: "baby",  color: "var(--g-u1)",     order: 2 },
+  pre_bulling:  { label: "Pre-bulling (6–12 mo)",     short: "Pre-bulling", icon: "seed",  color: "var(--g-bulling)",order: 3 },
+  bulling:      { label: "Bulling & in-calf (12 mo+)", short: "Bulling",    icon: "heart", color: "var(--g-incalf)", order: 4 },
+  milking:      { label: "Milking cows",              short: "Milking",     icon: "milk",  color: "var(--g-milk)",   order: 5 },
+  dry:          { label: "Dry cows",                  short: "Dry",         icon: "drop",  color: "var(--g-dry)",    order: 6 },
+  steam_up:     { label: "Steam-up group",            short: "Steam-up",    icon: "seed",  color: "var(--accent)",   order: 7 },
+  bull:         { label: "Bulls",                     short: "Bulls",       icon: "cow",   color: "var(--g-bull)",   order: 8 },
 };
 export const groupKeys = (Object.keys(GROUPS) as GroupKey[]).sort((a, b) => GROUPS[a].order - GROUPS[b].order);
+
+// Age-based group progression for youngstock (days since birth).
+export const AGE_MOVE: { from: GroupKey; to: GroupKey; atDays: number }[] = [
+  { from: "calf_pen", to: "weaners", atDays: 90 },
+  { from: "weaners", to: "pre_bulling", atDays: 180 },
+  { from: "pre_bulling", to: "bulling", atDays: 365 },
+];
+// The group move an animal is due (or nearly due) for, by age. Null if none.
+export function dueMove(a: Animal): { to: GroupKey; dueDate: Date } | null {
+  if (!a.dob) return null;
+  const rule = AGE_MOVE.find((r) => r.from === a.group);
+  if (!rule) return null;
+  if (rule.to === "bulling" && a.sex !== "F") return null; // males don't enter the bulling group
+  const dueDate = addDays(parseD(a.dob), rule.atDays);
+  if (daysUntil(dueDate) > 3) return null; // surface only within 3 days of, or past, the threshold
+  return { to: rule.to, dueDate };
+}
+export const moveSnoozed = (a: Animal) => !!a.moveSnoozeUntil && daysUntil(parseD(a.moveSnoozeUntil)) > 0;
 
 export function derive(a: Animal) {
   const d: Record<string, any> = {};
@@ -97,7 +117,7 @@ export function derive(a: Animal) {
 
 export const isCalf = (a: Animal) =>
   !!a.dob && (todayD().getTime() - parseD(a.dob).getTime()) / DAY < 120 &&
-  (a.group === "heifer_u1" || a.group === "bull_calf");
+  (a.group === "calf_pen" || a.group === "weaners");
 
 export function buildAlerts(animals: Animal[], censusKey: string | null): Alert[] {
   const out: Alert[] = [];
@@ -106,6 +126,15 @@ export function buildAlerts(animals: Animal[], censusKey: string | null): Alert[
 
   for (const a of animals) {
     const d = derive(a);
+    // Age-based group movement (snoozable)
+    const mv = dueMove(a);
+    if (mv && !moveSnoozed(a)) {
+      const n = daysUntil(mv.dueDate);
+      push(a, { type: "move", icon: "refresh", date: iso(mv.dueDate),
+        title: `Move ${a.tag} to ${GROUPS[mv.to].short}`,
+        desc: `${Math.floor((d.ageDays ?? 0) / 30)} mo old · ${GROUPS[a.group].short} → ${GROUPS[mv.to].short}`,
+        priority: n < 0 ? "warn" : "info", action: "move" });
+    }
     if (d.open) {
       push(a, { type: "repro", icon: "syringe", date: iso(addDays(parseD(a.aiDate!), 46)),
         title: `Re-inseminate ${a.tag}`, desc: `Returned open at 45-day check · ${a.name || "heifer"}`, priority: "crit", action: "reinseminate" });
@@ -122,8 +151,8 @@ export function buildAlerts(animals: Animal[], censusKey: string | null): Alert[
         push(a, { type: "pd", icon: "syringe", date: iso(d.pd2), title: `180-day re-check · ${a.tag}`, desc: "Confirm pregnancy holds", priority: daysUntil(d.pd2) <= 0 ? "warn" : "info", action: "pd180" });
       if (a.group === "milking" && daysUntil(d.dryOff) <= 7)
         push(a, { type: "dryoff", icon: "drop", date: iso(d.dryOff), title: `Dry off ${a.tag}`, desc: "60 days to calving · stop milking", priority: daysUntil(d.dryOff) < 0 ? "crit" : "warn", action: "dryoff" });
-      if (daysUntil(d.steamUp) <= 5 && daysUntil(d.steamUp) >= -20)
-        push(a, { type: "steam", icon: "seed", date: iso(d.steamUp), title: `Steam up ${a.tag}`, desc: "14 days out · move to steam-up group", priority: daysUntil(d.steamUp) < 0 ? "warn" : "info", action: "steamup" });
+      if (a.group !== "steam_up" && daysUntil(d.steamUp) <= 5 && daysUntil(d.steamUp) >= -20)
+        push(a, { type: "steam", icon: "seed", date: iso(d.steamUp), title: `Steam up ${a.tag}`, desc: "14 days out · move to steam-up group", priority: daysUntil(d.steamUp) < 0 ? "warn" : "info", action: "move" });
       if (daysUntil(d.expCalving) <= 12)
         push(a, { type: "calving", icon: "baby", date: iso(d.expCalving), title: `Calving due · ${a.tag}`, desc: "Monitor closely · record calf on delivery", priority: daysUntil(d.expCalving) < 0 ? "crit" : "warn", action: "calving" });
     }

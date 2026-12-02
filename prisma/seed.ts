@@ -26,20 +26,22 @@ const HERD: Spec[] = [
   { tag: "A101", name: "Bluebell", group: "milking", sex: "F", dobAgo: 2010, sire: "Zeus", dam: "A033", aiAgo: 10, yield: 30 },
   { tag: "A077", name: "Willow", group: "milking", sex: "F", dobAgo: 2240, sire: "Titan", dam: "A021", aiAgo: 23, pd: [{ day: 45, result: "negative", ago: 2 }], yield: 26 },
   { tag: "A055", name: "Ivy", group: "milking", sex: "F", dobAgo: 2480, sire: "Zeus", dam: "A010", aiAgo: 293, pd: [{ day: 45, result: "positive", ago: 248 }], calvingAgo: 10, yield: 20 },
-  // Dry cows
+  // Dry cow + steam-up (close to calving)
   { tag: "A090", name: "Fern", group: "dry", sex: "F", dobAgo: 2120, sire: "Titan", dam: "A028", aiAgo: 270, pd: [{ day: 45, result: "positive", ago: 225 }] },
-  { tag: "A066", name: "Hazel", group: "dry", sex: "F", dobAgo: 2350, sire: "Zeus", dam: "A015", aiAgo: 281, pd: [{ day: 45, result: "positive", ago: 236 }] },
-  // In-calf heifer
-  { tag: "H288", group: "in_calf_heifer", sex: "F", dobAgo: 690, sire: "Titan", dam: "A108", aiAgo: 120, pd: [{ day: 45, result: "positive", ago: 75 }] },
-  // Bulling heifer
-  { tag: "H301", group: "bulling_heifer", sex: "F", dobAgo: 470, dam: "A121" },
-  // Heifers under 1 / calves
-  { tag: "C223", group: "heifer_u1", sex: "F", dobAgo: 10, dam: "A055", sire: "Zeus" },
-  { tag: "C198", group: "heifer_u1", sex: "F", dobAgo: 84, dam: "A090", sire: "Titan", dehorned: true, dehornMethod: "paste", registered: true },
-  { tag: "C185", group: "heifer_u1", sex: "F", dobAgo: 150, dam: "A066", sire: "Titan", dehorned: true, dehornMethod: "paste", registered: true, weaned: true },
-  { tag: "H275", group: "heifer_u1", sex: "F", dobAgo: 220, dam: "A101", sire: "Zeus", dehorned: true, dehornMethod: "paste", registered: true, weaned: true },
-  // Bull calf (dehorn missed → hot-iron window + registration due)
-  { tag: "C210", group: "bull_calf", sex: "M", dobAgo: 30, dam: "A121", sire: "Zeus" },
+  { tag: "A066", name: "Hazel", group: "steam_up", sex: "F", dobAgo: 2350, sire: "Zeus", dam: "A015", aiAgo: 281, pd: [{ day: 45, result: "positive", ago: 236 }] },
+  // Bulling & in-calf heifers (12 mo+, together)
+  { tag: "H288", group: "bulling", sex: "F", dobAgo: 690, sire: "Titan", dam: "A108", aiAgo: 120, pd: [{ day: 45, result: "positive", ago: 75 }] },
+  { tag: "H301", group: "bulling", sex: "F", dobAgo: 470, dam: "A121" },
+  // Pre-bulling (6-12 mo) — P044 is due to move up to bulling
+  { tag: "H275", group: "pre_bulling", sex: "F", dobAgo: 220, dam: "A101", sire: "Zeus", dehorned: true, dehornMethod: "paste", registered: true, weaned: true },
+  { tag: "P044", group: "pre_bulling", sex: "F", dobAgo: 364, dam: "A121", sire: "Titan", dehorned: true, dehornMethod: "paste", registered: true, weaned: true },
+  // Weaners (3-6 mo) — W101 is due to move up to pre-bulling
+  { tag: "C198", group: "weaners", sex: "F", dobAgo: 95, dam: "A090", sire: "Titan", dehorned: true, dehornMethod: "paste", registered: true, weaned: true },
+  { tag: "W101", group: "weaners", sex: "F", dobAgo: 178, dam: "A066", sire: "Zeus", dehorned: true, dehornMethod: "paste", registered: true, weaned: true },
+  // Calf pen (0-3 mo) — C230 is due to move up to weaners
+  { tag: "C223", group: "calf_pen", sex: "F", dobAgo: 10, dam: "A055", sire: "Zeus" },
+  { tag: "C210", group: "calf_pen", sex: "M", dobAgo: 30, dam: "A121", sire: "Zeus" },
+  { tag: "C230", group: "calf_pen", sex: "F", dobAgo: 88, dam: "A077", sire: "Titan", dehorned: true, dehornMethod: "paste", registered: true },
   // Bulls
   { tag: "B01", name: "Titan", group: "bull", sex: "M", dobAgo: 1500 },
   { tag: "B02", name: "Zeus", group: "bull", sex: "M", dobAgo: 1320 },
@@ -71,7 +73,7 @@ async function main() {
 
   for (const s of HERD) {
     const events: Prisma.EventCreateWithoutAnimalInput[] = [];
-    if (s.dobAgo !== undefined && (s.group === "heifer_u1" || s.group === "bull_calf"))
+    if (s.dobAgo !== undefined && (s.group === "calf_pen" || s.group === "weaners"))
       events.push({ date: ago(s.dobAgo), type: "Born", note: s.dam ? `Dam ${s.dam}` : null });
     if (s.aiAgo !== undefined)
       events.push({ date: ago(s.aiAgo), type: "Insemination", note: s.sire ? `Sire ${s.sire}` : null });

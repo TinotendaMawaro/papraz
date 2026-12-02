@@ -16,12 +16,13 @@ enum Role {
 }
 
 enum Grp {
+  calf_pen // 0-3 months
+  weaners // 3-6 months
+  pre_bulling // 6-12 months
+  bulling // 12 months+ : bulling + in-calf heifers together
   milking
   dry
-  in_calf_heifer
-  bulling_heifer
-  heifer_u1
-  bull_calf
+  steam_up
   bull
 }
 
@@ -74,6 +75,7 @@ model Animal {
   registered   Boolean    @default(false)
   weaned       Boolean    @default(false)
   placeOfBirth String?
+  moveSnoozeUntil DateTime? @db.Date
   farmId       String
   farm         Farm       @relation(fields: [farmId], references: [id])
   pd           PdRecord[]

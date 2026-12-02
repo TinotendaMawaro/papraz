@@ -91,8 +91,7 @@ export async function recordPD(id: string, input: { day: number; result: "positi
     data: { animalId: id, date: dbDate(input.date)!, type: `${input.day}-day PD`,
       note: input.result === "positive" ? "Confirmed in-calf" : "Open — returned" },
   });
-  if (input.result === "positive" && input.day === 45 && a.group === "bulling_heifer")
-    await prisma.animal.update({ where: { id }, data: { group: "in_calf_heifer" } });
+  // In-calf and bulling heifers stay together in the "bulling" group — no move on PD.
   return result(farmId);
 }
 
@@ -121,7 +120,7 @@ export async function recordCalving(id: string, input: { date: string; calfTag?:
     if (!exists) {
       const calf = await prisma.animal.create({
         data: {
-          farmId, tag: calfTag, group: input.calfSex === "F" ? "heifer_u1" : "bull_calf", sex: input.calfSex,
+          farmId, tag: calfTag, group: "calf_pen", sex: input.calfSex,
           dob: dbDate(input.date), damTag: a.tag, sire: a.sire, placeOfBirth: input.place?.trim() || null,
         },
       });
@@ -161,6 +160,24 @@ export async function addNote(id: string, text: string) {
   const t = text.trim();
   if (!t) throw new Error("Write something first");
   await prisma.event.create({ data: { animalId: id, date: dbDate(todayISO())!, type: "Note", note: t } });
+  return result(farmId);
+}
+
+export async function moveGroup(id: string, toGroup: string) {
+  const { farmId } = await manager();
+  const a = await owned(farmId, id);
+  await prisma.animal.update({ where: { id }, data: { group: toGroup as any, moveSnoozeUntil: null } });
+  await prisma.event.create({
+    data: { animalId: id, date: dbDate(todayISO())!, type: "Group move", note: `${a.group} → ${toGroup}` },
+  });
+  return result(farmId);
+}
+
+export async function snoozeMove(id: string, days: number) {
+  const { farmId } = await manager();
+  await owned(farmId, id);
+  const until = new Date(Date.now() + days * 86400000);
+  await prisma.animal.update({ where: { id }, data: { moveSnoozeUntil: dbDate(toISO(until)!) } });
   return result(farmId);
 }
 

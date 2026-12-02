@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 import * as act from "@/lib/actions";
 import { doSignOut } from "@/lib/session-actions";
 import {
-  Animal, Alert, GroupKey, GROUPS, groupKeys, derive, isCalf, buildAlerts,
+  Animal, Alert, GroupKey, GROUPS, groupKeys, derive, isCalf, buildAlerts, dueMove,
   parseD, fmt, fmtShort, rel, daysUntil, bucketOf, ageStr, MON, DOW, todayD, iso,
 } from "@/lib/livestock";
 
@@ -97,7 +97,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
   // ---------- pieces ----------
   const AlertLine = (al: Alert, i: number) => (
     <button key={al.type + (al.animalId || "") + i} className="alert-line"
-      onClick={() => (al.animalId ? openDetail(al.animalId) : setSheet({ kind: "census" }))}>
+      onClick={() => (al.action === "move" && al.animalId ? setSheet({ kind: "move", animalId: al.animalId }) : al.animalId ? openDetail(al.animalId) : setSheet({ kind: "census" }))}>
       <div className="alert-ic" style={{ background: prIcBg(al.priority), color: prIcColor(al.priority) }}><Icon name={al.icon} /></div>
       <div className="alert-body"><div className="t">{al.title}</div><div className="d">{al.desc}</div></div>
       <span className={"pill " + prClass(al.priority)}>{rel(al.due)}</span>
@@ -124,9 +124,12 @@ export default function Papraz({ user, farmName, initial }: Props) {
   const groupSub = (k: GroupKey) => {
     const m = animals.filter((a) => a.group === k);
     if (k === "milking") { const y = m.reduce((s, a) => s + (a.milkYield || 0), 0); return `${y} L/day · avg ${m.length ? Math.round(y / m.length) : 0} L`; }
-    if (k === "dry" || k === "in_calf_heifer") return `${m.filter((a) => derive(a).pregnant).length} confirmed in-calf`;
+    if (k === "bulling") return `${m.filter((a) => derive(a).pregnant).length} in-calf · ${m.filter((a) => !derive(a).pregnant).length} awaiting service`;
+    if (k === "dry") return `${m.filter((a) => derive(a).pregnant).length} confirmed in-calf`;
+    if (k === "steam_up") return "Preparing to calve";
     if (k === "bull") return "Breeding sires";
-    return `${m.length} animal${m.length !== 1 ? "s" : ""}`;
+    const due = m.filter((a) => dueMove(a)).length;
+    return `${m.length} animal${m.length !== 1 ? "s" : ""}${due ? ` · ${due} due to move` : ""}`;
   };
 
   // ---------- views ----------
@@ -147,7 +150,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
           <div className="chips">
             <span className="mini-chip"><i style={{ background: "var(--g-milk)" }} />Milking {counts.milking}</span>
             <span className="mini-chip"><i style={{ background: "var(--g-dry)" }} />Dry {counts.dry}</span>
-            <span className="mini-chip"><i style={{ background: "var(--g-incalf)" }} />In-calf {counts.in_calf_heifer}</span>
+            <span className="mini-chip"><i style={{ background: "var(--g-incalf)" }} />Bulling {counts.bulling}</span>
           </div>
         </div>
       </div>
@@ -388,6 +391,8 @@ export default function Papraz({ user, farmName, initial }: Props) {
               onDehorn={(id, m) => mut(() => act.recordDehorn(id, m), "Dehorning recorded")}
               onFlag={(id, f, place) => mut(() => act.markFlag(id, f, place), f === "registered" ? "Birth registered" : "Calf weaned")}
               onNote={(id, t) => mut(() => act.addNote(id, t), "Note saved")}
+              onMove={(id, g) => mut(() => act.moveGroup(id, g), "Group updated")}
+              onSnooze={(id, d) => mut(() => act.snoozeMove(id, d), "Move reminder snoozed")}
               onCensus={() => mut(() => act.confirmCensus(), "Census confirmed for this month")}
               groupSub={groupSub} counts={counts} guard={guard} />
           </SheetHost>
@@ -520,6 +525,7 @@ function sheetTitle(sheet: Sheet, find: (id: string) => Animal | undefined): str
     case "dehorn": return "Record dehorning" + tag;
     case "register": return "Register birth" + tag;
     case "note": return "Log a note" + tag;
+    case "move": return "Move group" + tag;
     case "census": return "Monthly herd census";
     default: return "";
   }
@@ -548,6 +554,7 @@ type SheetBodyProps = {
   onPD: (id: string, v: any) => void; onDryOff: (id: string) => void; onCalving: (id: string, v: any) => void;
   onDehorn: (id: string, m: "paste" | "iron") => void; onFlag: (id: string, f: "registered" | "weaned", place?: string) => void;
   onNote: (id: string, t: string) => void; onCensus: () => void;
+  onMove: (id: string, g: string) => void; onSnooze: (id: string, days: number) => void;
   groupSub: (k: GroupKey) => string; counts: Record<GroupKey, number>; guard: () => boolean;
 };
 function SheetBody(p: SheetBodyProps) {
@@ -562,6 +569,7 @@ function SheetBody(p: SheetBodyProps) {
     case "dehorn": return a ? <DehornForm animal={a} busy={p.busy} onSubmit={(m) => p.onDehorn(a.id, m)} /> : null;
     case "register": return a ? <RegisterForm busy={p.busy} onSubmit={(place) => p.onFlag(a.id, "registered", place)} /> : null;
     case "note": return a ? <NoteForm busy={p.busy} onSubmit={(t) => p.onNote(a.id, t)} /> : null;
+    case "move": return a ? <MoveSheet animal={a} busy={p.busy} onMove={(g) => p.onMove(a.id, g)} onSnooze={(d) => p.onSnooze(a.id, d)} /> : null;
     case "census": return <CensusView counts={p.counts} groupSub={p.groupSub} canEdit={p.canEdit} busy={p.busy} onConfirm={p.onCensus} />;
     default: return null;
   }
@@ -607,6 +615,8 @@ function ActionsMenu({ animal: a, go, onDryOff, onWean }: { animal: Animal; go: 
     <button className="quick-act" onClick={onClick}><div className="qi" style={{ background: prIcBg(color), color: prIcColor(color) }}><Icon name={ic} /></div><div><b>{t}</b><span>{s}</span></div></button>
   );
   const items: React.ReactNode[] = [];
+  const mvDue = dueMove(a);
+  items.push(<Item key="mv" ic="refresh" color={mvDue ? "warn" : "info"} t={mvDue ? `Move to ${GROUPS[mvDue.to].short}` : "Move group"} s={mvDue ? "Due by age · or snooze" : "Change stock group"} onClick={() => go("move")} />);
   if (isCalf(a)) {
     if (!a.flags.dehorned) items.push(<Item key="dh" ic="scissors" color="warn" t="Record dehorning" s="Day 10 paste or hot iron" onClick={() => go("dehorn")} />);
     if (!a.flags.registered) items.push(<Item key="rg" ic="cert" color="info" t="Register birth" s="Certificate & place of birth" onClick={() => go("register")} />);
@@ -705,6 +715,25 @@ function NoteForm({ busy, onSubmit }: { busy: boolean; onSubmit: (t: string) => 
     <>
       <div className="field"><label>Note</label><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Observation, treatment, lameness…" /></div>
       <button className="btn btn-pri" disabled={busy} onClick={() => onSubmit(text)}><Icon name="note" /> Save note</button>
+    </>
+  );
+}
+
+function MoveSheet({ animal: a, busy, onMove, onSnooze }: { animal: Animal; busy: boolean; onMove: (g: string) => void; onSnooze: (d: number) => void }) {
+  const mv = dueMove(a);
+  const [to, setTo] = useState<GroupKey>(mv?.to || a.group);
+  return (
+    <>
+      {mv
+        ? <p className="muted" style={{ fontSize: 12.5, margin: "0 2px 14px" }}>{a.tag} is {ageStr(derive(a).ageDays)} old — due to move from <b>{GROUPS[a.group].short}</b> to <b>{GROUPS[mv.to].short}</b>.</p>
+        : <p className="muted" style={{ fontSize: 12.5, margin: "0 2px 14px" }}>Currently in <b>{GROUPS[a.group].short}</b>. Choose a group to move {a.tag} to.</p>}
+      <div className="field"><label>Move to group</label>
+        <select value={to} onChange={(e) => setTo(e.target.value as GroupKey)}>
+          {groupKeys.map((k) => <option key={k} value={k}>{GROUPS[k].label}</option>)}
+        </select>
+      </div>
+      <button className="btn btn-pri" disabled={busy || to === a.group} onClick={() => onMove(to)}><Icon name="check" /> Move to {GROUPS[to].short}</button>
+      {mv && <button className="btn btn-ghost" style={{ marginTop: 10 }} disabled={busy} onClick={() => onSnooze(7)}><Icon name="clock" /> Snooze reminder 7 days</button>}
     </>
   );
 }
