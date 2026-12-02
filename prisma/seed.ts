@@ -105,7 +105,22 @@ async function main() {
     });
   }
 
-  console.log(`Seeded Green Valley Dairy · ${HERD.length} animals · 3 users (password: papraz123)`);
+  // Daily milk records for milking cows: previous month in full + current month to date.
+  const milkers = await prisma.animal.findMany({ where: { farmId: FARM_ID, group: "milking" } });
+  const start = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() - 1, 1));
+  const milkData: Prisma.MilkRecordCreateManyInput[] = [];
+  for (const cow of milkers) {
+    const yld = cow.milkYield || 22;
+    for (let dt = new Date(start); dt <= base; dt.setUTCDate(dt.getUTCDate() + 1)) {
+      const v = yld * (0.9 + Math.random() * 0.2);
+      const am = Math.round(v * 0.55 * 10) / 10;
+      const pm = Math.round((v - am) * 10) / 10;
+      milkData.push({ animalId: cow.id, farmId: FARM_ID, date: new Date(dt), am, pm });
+    }
+  }
+  await prisma.milkRecord.createMany({ data: milkData });
+
+  console.log(`Seeded Green Valley Dairy · ${HERD.length} animals · ${milkData.length} milk records · 3 users (password: papraz123)`);
 }
 
 main()

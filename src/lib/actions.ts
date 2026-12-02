@@ -181,6 +181,36 @@ export async function snoozeMove(id: string, days: number) {
   return result(farmId);
 }
 
+export type MilkRow = { animalId: string; date: string; am: number; pm: number };
+
+export async function loadMilk(month: string): Promise<MilkRow[]> {
+  const { farmId } = await ctx();
+  const start = new Date(month + "-01T00:00:00.000Z");
+  const end = new Date(start);
+  end.setUTCMonth(end.getUTCMonth() + 1);
+  const recs = await prisma.milkRecord.findMany({ where: { farmId, date: { gte: start, lt: end } } });
+  return recs.map((r) => ({ animalId: r.animalId, date: toISO(r.date)!, am: r.am, pm: r.pm }));
+}
+
+export async function saveMilkDay(dateISO: string, entries: { animalId: string; am: number; pm: number }[]): Promise<MilkRow[]> {
+  const { farmId } = await manager();
+  const d = dbDate(dateISO)!;
+  const owned = new Set(
+    (await prisma.animal.findMany({ where: { farmId, id: { in: entries.map((e) => e.animalId) } }, select: { id: true } })).map((a) => a.id)
+  );
+  for (const e of entries) {
+    if (!owned.has(e.animalId)) continue;
+    const am = Number.isFinite(e.am) ? Math.max(0, e.am) : 0;
+    const pm = Number.isFinite(e.pm) ? Math.max(0, e.pm) : 0;
+    await prisma.milkRecord.upsert({
+      where: { animalId_date: { animalId: e.animalId, date: d } },
+      create: { animalId: e.animalId, farmId, date: d, am, pm },
+      update: { am, pm },
+    });
+  }
+  return loadMilk(dateISO.slice(0, 7));
+}
+
 export async function confirmCensus() {
   const { farmId } = await manager();
   const period = censusKeyNow();

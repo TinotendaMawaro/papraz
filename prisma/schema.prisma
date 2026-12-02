@@ -80,6 +80,7 @@ model Animal {
   farm         Farm       @relation(fields: [farmId], references: [id])
   pd           PdRecord[]
   events       Event[]
+  milk         MilkRecord[]
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
@@ -108,6 +109,21 @@ model Event {
   createdAt DateTime @default(now())
 
   @@index([animalId])
+}
+
+model MilkRecord {
+  id        String   @id @default(cuid())
+  animalId  String
+  animal    Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  farmId    String
+  date      DateTime @db.Date
+  am        Float    @default(0)
+  pm        Float    @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([animalId, date])
+  @@index([farmId, date])
 }
 
 model Census {
