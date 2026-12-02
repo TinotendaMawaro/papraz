@@ -68,9 +68,11 @@ async function main() {
     });
   }
 
-  // Clean reseed of the herd (also clears herd-wide health records & drug store)
+  // Clean reseed of the herd (also clears herd-wide health records, drug store & feed)
   await prisma.healthRecord.deleteMany({ where: { farmId: FARM_ID } });
   await prisma.drugStock.deleteMany({ where: { farmId: FARM_ID } });
+  await prisma.feedLog.deleteMany({ where: { farmId: FARM_ID } });
+  await prisma.feedItem.deleteMany({ where: { farmId: FARM_ID } });
   await prisma.animal.deleteMany({ where: { farmId: FARM_ID } });
 
   for (const s of HERD) {
@@ -152,7 +154,35 @@ async function main() {
 
   await prisma.healthRecord.createMany({ data: health });
 
-  console.log(`Seeded Green Valley Dairy · ${HERD.length} animals · ${milkData.length} milk records · ${drugs.length} drugs · ${health.length} health records · 3 users (password: papraz123)`);
+  // Feed store + daily ledger (last 14 days). Opening carries; final stock = last balance.
+  const feedSpec = [
+    { name: "Dairy meal", category: "Concentrate", unit: "kg", start: 900, draw: 55, reorder: 300, deliverOn: 7, deliverQty: 500 },
+    { name: "Maize germ", category: "Concentrate", unit: "kg", start: 400, draw: 28, reorder: 150 },
+    { name: "Napier / silage", category: "Roughage", unit: "kg", start: 1500, draw: 120, reorder: 500, deliverOn: 9, deliverQty: 800 },
+    { name: "Lucerne hay", category: "Roughage", unit: "bales", start: 60, draw: 4, reorder: 20 },
+    { name: "Mineral lick", category: "Mineral / lick", unit: "kg", start: 18, draw: 1.2, reorder: 25 }, // low
+  ];
+  let feedCount = 0, logCount = 0;
+  for (const f of feedSpec) {
+    const item = await prisma.feedItem.create({
+      data: { farmId: FARM_ID, name: f.name, category: f.category, unit: f.unit, qty: 0, reorder: f.reorder },
+    });
+    feedCount++;
+    const logs: Prisma.FeedLogCreateManyInput[] = [];
+    let opening = f.start;
+    for (let d = 13; d >= 0; d--) {
+      const received = f.deliverOn === d ? f.deliverQty! : 0;
+      const am = Math.round(f.draw * 0.5 * (0.9 + Math.random() * 0.2) * 10) / 10;
+      const pm = Math.round((f.draw - am) * (0.9 + Math.random() * 0.2) * 10) / 10;
+      logs.push({ feedItemId: item.id, farmId: FARM_ID, date: ago(d), opening: Math.round(opening * 10) / 10, am, pm, received });
+      opening = Math.max(0, opening + received - am - pm);
+    }
+    await prisma.feedLog.createMany({ data: logs });
+    logCount += logs.length;
+    await prisma.feedItem.update({ where: { id: item.id }, data: { qty: Math.round(opening * 10) / 10 } });
+  }
+
+  console.log(`Seeded Green Valley Dairy · ${HERD.length} animals · ${milkData.length} milk records · ${drugs.length} drugs · ${health.length} health records · ${feedCount} feeds · ${logCount} feed logs · 3 users (password: papraz123)`);
 }
 
 main()

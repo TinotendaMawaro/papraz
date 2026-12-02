@@ -51,6 +51,16 @@ export type DrugRec = {
   reorder: number;
   note: string | null;
 };
+export type FeedItem = {
+  id: string;
+  name: string;
+  category: string | null;
+  unit: string;
+  qty: number;
+  reorder: number;
+  note: string | null;
+};
+export const FEED_CATEGORIES = ["Concentrate", "Roughage", "Mineral / lick", "Other"];
 
 export const HEALTH_KINDS: Record<HealthKind, { label: string; short: string; icon: string; color: string }> = {
   vet_visit:   { label: "Vet visit",      short: "Vet",      icon: "steth",   color: "var(--info)" },
@@ -80,6 +90,7 @@ export type Alert = {
 };
 
 export const DAY = 86400000;
+export const r1 = (n: number) => Math.round(n * 10) / 10;
 const pad = (n: number) => String(n).padStart(2, "0");
 export const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const parseD = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -157,7 +168,7 @@ export const isCalf = (a: Animal) =>
   !!a.dob && (todayD().getTime() - parseD(a.dob).getTime()) / DAY < 120 &&
   (a.group === "calf_pen" || a.group === "weaners");
 
-export function buildAlerts(animals: Animal[], censusKey: string | null, health: HealthRec[] = [], drugs: DrugRec[] = []): Alert[] {
+export function buildAlerts(animals: Animal[], censusKey: string | null, health: HealthRec[] = [], drugs: DrugRec[] = [], feeds: FeedItem[] = []): Alert[] {
   const out: Alert[] = [];
   const push = (a: Animal | null, o: Omit<Alert, "animalId" | "animalTag" | "due">) =>
     out.push({ ...o, animalId: a?.id ?? null, animalTag: a?.tag ?? null, due: daysUntil(parseD(o.date)) });
@@ -230,6 +241,16 @@ export function buildAlerts(animals: Animal[], censusKey: string | null, health:
       title: `Reorder ${g.name}`,
       desc: `${g.qty} ${g.unit} left · reorder at ${g.reorder}`,
       priority: g.qty <= 0 ? "crit" : "warn", action: "health",
+    });
+  }
+  // Feed store — flag feed running low.
+  for (const f of feeds) {
+    if (f.reorder <= 0 || f.qty > f.reorder) continue;
+    out.push({
+      animalId: null, animalTag: null, type: "feed", icon: "wheat", date: iso(todayD()), due: 0,
+      title: `Restock ${f.name}`,
+      desc: `${r1(f.qty)} ${f.unit} left · reorder at ${f.reorder}`,
+      priority: f.qty <= 0 ? "crit" : "warn", action: "feed",
     });
   }
 

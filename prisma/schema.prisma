@@ -169,6 +169,38 @@ model DrugStock {
   @@index([farmId])
 }
 
+model FeedItem {
+  id        String    @id @default(cuid())
+  farmId    String
+  name      String
+  category  String? // concentrate / roughage / mineral / other
+  unit      String    @default("kg")
+  qty       Float     @default(0) // current stock on hand (running balance)
+  reorder   Float     @default(0)
+  note      String?
+  logs      FeedLog[]
+  updatedAt DateTime  @updatedAt
+
+  @@index([farmId])
+}
+
+model FeedLog {
+  id         String   @id @default(cuid())
+  farmId     String
+  feedItemId String
+  item       FeedItem @relation(fields: [feedItemId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  opening    Float    @default(0) // stock at start of day (carried from prior day's balance)
+  am         Float    @default(0) // ration drawn in the morning
+  pm         Float    @default(0) // ration drawn in the evening
+  received   Float    @default(0) // deliveries added during the day
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([feedItemId, date])
+  @@index([farmId, date])
+}
+
 model Census {
   id          String   @id @default(cuid())
   farmId      String

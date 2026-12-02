@@ -302,6 +302,92 @@ export async function deleteDrug(id: string) {
   return result(farmId);
 }
 
+// ---------- Nutrition & feed ----------
+
+export async function saveFeedItem(input: {
+  id?: string; name: string; category?: string; unit?: string; qty: number; reorder?: number; note?: string;
+}) {
+  const { farmId } = await manager();
+  const name = input.name.trim();
+  if (!name) throw new Error("Feed name is required");
+  const data = {
+    name, category: input.category?.trim() || null, unit: input.unit?.trim() || "kg",
+    qty: Math.max(0, input.qty || 0), reorder: Math.max(0, input.reorder || 0), note: input.note?.trim() || null,
+  };
+  if (input.id) {
+    const ex = await prisma.feedItem.findFirst({ where: { id: input.id, farmId } });
+    if (!ex) throw new Error("Feed not found");
+    await prisma.feedItem.update({ where: { id: input.id }, data });
+  } else {
+    await prisma.feedItem.create({ data: { farmId, ...data } });
+  }
+  return result(farmId);
+}
+
+export async function receiveFeed(id: string, amount: number) {
+  const { farmId } = await manager();
+  const ex = await prisma.feedItem.findFirst({ where: { id, farmId } });
+  if (!ex) throw new Error("Feed not found");
+  await prisma.feedItem.update({ where: { id }, data: { qty: Math.max(0, ex.qty + amount) } });
+  return result(farmId);
+}
+
+export async function deleteFeedItem(id: string) {
+  const { farmId } = await manager();
+  const ex = await prisma.feedItem.findFirst({ where: { id, farmId } });
+  if (!ex) throw new Error("Feed not found");
+  await prisma.feedItem.delete({ where: { id } });
+  return result(farmId);
+}
+
+export type FeedLogRow = { feedItemId: string; date: string; opening: number; am: number; pm: number; received: number };
+
+export async function loadFeed(month: string): Promise<FeedLogRow[]> {
+  const { farmId } = await ctx();
+  const start = new Date(month + "-01T00:00:00.000Z");
+  const end = new Date(start);
+  end.setUTCMonth(end.getUTCMonth() + 1);
+  const recs = await prisma.feedLog.findMany({ where: { farmId, date: { gte: start, lt: end } } });
+  return recs.map((r) => ({ feedItemId: r.feedItemId, date: toISO(r.date)!, opening: r.opening, am: r.am, pm: r.pm, received: r.received }));
+}
+
+// Save a day's rations. Opening carries from the prior day's balance; the item's
+// running stock (qty) is set to that day's closing balance automatically.
+export async function saveFeedDay(
+  dateISO: string,
+  entries: { feedItemId: string; am: number; pm: number; received: number }[]
+): Promise<{ feeds: Awaited<ReturnType<typeof result>>["feeds"]; logs: FeedLogRow[] }> {
+  const { farmId } = await manager();
+  const d = dbDate(dateISO)!;
+  const items = await prisma.feedItem.findMany({ where: { farmId } });
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const num = (n: number) => (Number.isFinite(n) ? Math.max(0, n) : 0);
+
+  for (const e of entries) {
+    const item = byId.get(e.feedItemId);
+    if (!item) continue;
+    const am = num(e.am), pm = num(e.pm), received = num(e.received);
+    // Opening = closing of the most recent earlier day, else current stock.
+    const prev = await prisma.feedLog.findFirst({
+      where: { feedItemId: e.feedItemId, date: { lt: d } }, orderBy: { date: "desc" },
+    });
+    const opening = prev ? prev.opening + prev.received - prev.am - prev.pm : item.qty;
+    const closing = Math.max(0, opening + received - am - pm);
+    await prisma.feedLog.upsert({
+      where: { feedItemId_date: { feedItemId: e.feedItemId, date: d } },
+      create: { feedItemId: e.feedItemId, farmId, date: d, opening, am, pm, received },
+      update: { opening, am, pm, received },
+    });
+    // Keep the running stock in step with the latest recorded day.
+    const latest = await prisma.feedLog.findFirst({ where: { feedItemId: e.feedItemId }, orderBy: { date: "desc" } });
+    if (!latest || latest.date.getTime() <= d.getTime()) {
+      await prisma.feedItem.update({ where: { id: e.feedItemId }, data: { qty: closing } });
+    }
+  }
+  const [feeds, logs] = await Promise.all([result(farmId).then((r) => r.feeds), loadFeed(dateISO.slice(0, 7))]);
+  return { feeds, logs };
+}
+
 export async function confirmCensus() {
   const { farmId } = await manager();
   const period = censusKeyNow();

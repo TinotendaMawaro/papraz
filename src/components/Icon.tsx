@@ -38,6 +38,7 @@ const P: Record<string, React.ReactNode> = {
   pill: <><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M8.5 8.5l7 7"/></>,
   cross: <><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></>,
   box: <><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="M3 8l9 5 9-5M12 13v8"/></>,
+  wheat: <><path d="M12 22V9"/><path d="M12 9c0-3 1.5-5 1.5-5S15 6 15 9s-1.5 5-1.5 5-1.5-2-1.5-5Z"/><path d="M12 11c-1-2-3-3-3-3s0 2.5 1.2 4.3M12 15c-1-2-3-3-3-3s0 2.5 1.2 4.3M12 11c1-2 3-3 3-3s0 2.5-1.2 4.3M12 15c1-2 3-3 3-3s0 2.5-1.2 4.3"/></>,
 };
 
 export function Icon({ name, w = 2, style }: { name: string; w?: number; style?: React.CSSProperties }) {

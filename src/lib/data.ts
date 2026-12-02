@@ -1,8 +1,8 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import type { Animal, GroupKey, HealthRec, DrugRec, HealthKind } from "@/lib/livestock";
+import type { Animal, GroupKey, HealthRec, DrugRec, HealthKind, FeedItem } from "@/lib/livestock";
 
-export type FarmData = { animals: Animal[]; census: string | null; health: HealthRec[]; drugs: DrugRec[] };
+export type FarmData = { animals: Animal[]; census: string | null; health: HealthRec[]; drugs: DrugRec[]; feeds: FeedItem[] };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 // @db.Date comes back as a UTC-midnight Date — format with UTC getters so it never drifts a day.
@@ -39,7 +39,7 @@ export function toDTO(a: DbAnimal): Animal {
 }
 
 export async function getFarmData(farmId: string): Promise<FarmData> {
-  const [animals, census, health, drugs] = await Promise.all([
+  const [animals, census, health, drugs, feeds] = await Promise.all([
     prisma.animal.findMany({
       where: { farmId },
       include: { pd: true, events: { orderBy: { date: "asc" } } },
@@ -52,6 +52,7 @@ export async function getFarmData(farmId: string): Promise<FarmData> {
       orderBy: { date: "desc" },
     }),
     prisma.drugStock.findMany({ where: { farmId }, orderBy: { name: "asc" } }),
+    prisma.feedItem.findMany({ where: { farmId }, orderBy: { name: "asc" } }),
   ]);
   return {
     animals: (animals as unknown as DbAnimal[]).map(toDTO),
@@ -72,6 +73,9 @@ export async function getFarmData(farmId: string): Promise<FarmData> {
     })),
     drugs: drugs.map((g): DrugRec => ({
       id: g.id, name: g.name, category: g.category, unit: g.unit, qty: g.qty, reorder: g.reorder, note: g.note,
+    })),
+    feeds: feeds.map((f): FeedItem => ({
+      id: f.id, name: f.name, category: f.category, unit: f.unit, qty: f.qty, reorder: f.reorder, note: f.note,
     })),
   };
 }
