@@ -3,16 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import MilkRecords from "@/components/MilkRecords";
+import HealthVet from "@/components/HealthVet";
 import * as act from "@/lib/actions";
 import { doSignOut } from "@/lib/session-actions";
 import {
-  Animal, Alert, GroupKey, GROUPS, groupKeys, derive, isCalf, buildAlerts, dueMove,
+  Animal, Alert, GroupKey, HealthRec, DrugRec, GROUPS, groupKeys, derive, isCalf, buildAlerts, dueMove,
   parseD, fmt, fmtShort, rel, daysUntil, bucketOf, ageStr, MON, DOW, todayD, iso,
 } from "@/lib/livestock";
 
 type Role = "MANAGER" | "CEO" | "VIEWER";
-type Props = { user: { name: string; email: string; role: Role }; farmName: string; initial: { animals: Animal[]; census: string | null } };
-type Tab = "home" | "herd" | "milk" | "alerts" | "calendar" | "more";
+type FarmData = { animals: Animal[]; census: string | null; health: HealthRec[]; drugs: DrugRec[] };
+type Props = { user: { name: string; email: string; role: Role }; farmName: string; initial: FarmData };
+type Tab = "home" | "herd" | "milk" | "health" | "alerts" | "calendar" | "more";
 type Sheet = { kind: string; animalId?: string } | null;
 type Toast = { msg: string; kind: "good" | "warn" | "info" } | null;
 
@@ -63,6 +65,8 @@ function Ring({ pct, total }: { pct: number; total: number }) {
 export default function Papraz({ user, farmName, initial }: Props) {
   const [animals, setAnimals] = useState<Animal[]>(initial.animals);
   const [census, setCensus] = useState<string | null>(initial.census);
+  const [health, setHealth] = useState<HealthRec[]>(initial.health);
+  const [drugs, setDrugs] = useState<DrugRec[]>(initial.drugs);
   const [tab, setTab] = useState<Tab>("home");
   const [detail, setDetail] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -76,7 +80,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
 
   const canEdit = user.role === "MANAGER";
   const find = (id: string) => animals.find((a) => a.id === id);
-  const alerts = buildAlerts(animals, census);
+  const alerts = buildAlerts(animals, census, health, drugs);
   const urgent = alerts.filter((a) => a.due <= 0);
 
   function showToast(msg: string, kind: "good" | "warn" | "info" = "good") {
@@ -84,9 +88,13 @@ export default function Papraz({ user, farmName, initial }: Props) {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 2600);
   }
-  async function mut(fn: () => Promise<{ animals: Animal[]; census: string | null }>, msg: string) {
+  async function mut(fn: () => Promise<FarmData>, msg: string) {
     setBusy(true);
-    try { const res = await fn(); setAnimals(res.animals); setCensus(res.census); showToast(msg, "good"); setSheet(null); }
+    try {
+      const res = await fn();
+      setAnimals(res.animals); setCensus(res.census); setHealth(res.health); setDrugs(res.drugs);
+      showToast(msg, "good"); setSheet(null);
+    }
     catch (e: any) { showToast(e?.message || "Something went wrong", "warn"); }
     finally { setBusy(false); }
   }
@@ -98,7 +106,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
   // ---------- pieces ----------
   const AlertLine = (al: Alert, i: number) => (
     <button key={al.type + (al.animalId || "") + i} className="alert-line"
-      onClick={() => (al.action === "move" && al.animalId ? setSheet({ kind: "move", animalId: al.animalId }) : al.animalId ? openDetail(al.animalId) : setSheet({ kind: "census" }))}>
+      onClick={() => (al.action === "health" ? goTab("health") : al.action === "move" && al.animalId ? setSheet({ kind: "move", animalId: al.animalId }) : al.animalId ? openDetail(al.animalId) : setSheet({ kind: "census" }))}>
       <div className="alert-ic" style={{ background: prIcBg(al.priority), color: prIcColor(al.priority) }}><Icon name={al.icon} /></div>
       <div className="alert-body"><div className="t">{al.title}</div><div className="d">{al.desc}</div></div>
       <span className={"pill " + prClass(al.priority)}>{rel(al.due)}</span>
@@ -138,6 +146,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
   const total = animals.length;
   const milking = animals.filter((a) => a.group === "milking");
   const totalMilk = milking.reduce((s, a) => s + (a.milkYield || 0), 0);
+  const healthDue = health.filter((h) => h.nextDue && daysUntil(parseD(h.nextDue)) <= 7).length + drugs.filter((g) => g.reorder > 0 && g.qty <= g.reorder).length;
   const pregnant = animals.filter((a) => derive(a).pregnant).length;
   const pct = total ? Math.round(milking.length / total * 100) : 0;
 
@@ -165,6 +174,12 @@ export default function Papraz({ user, farmName, initial }: Props) {
       <button className="grp rise" style={{ animationDelay: ".08s" }} onClick={() => goTab("milk")}>
         <div className="grp-ic" style={{ background: "var(--g-milk)" }}><Icon name="milk" /></div>
         <div className="grp-main"><div className="n">Daily milk records</div><div className="s">AM/PM entry · {milking.length} milking · totals & reports</div></div>
+        <span className="chev"><Icon name="chev" /></span>
+      </button>
+
+      <button className="grp rise" style={{ animationDelay: ".09s" }} onClick={() => goTab("health")}>
+        <div className="grp-ic" style={{ background: "var(--info-weak)", color: "var(--info)" }}><Icon name="steth" /></div>
+        <div className="grp-main"><div className="n">Health & vet</div><div className="s">{healthDue ? `${healthDue} due soon · ` : ""}vaccinations, deworming, dipping & drug store</div></div>
         <span className="chev"><Icon name="chev" /></span>
       </button>
 
@@ -301,6 +316,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
         <div className="card lgrp">
           <div className="li"><div className="li-ic"><Icon name="cow" /></div><div className="li-t"><b>{total} animals on record</b><span>{milking.length} milking · {pregnant} in-calf</span></div></div>
           <button className="li" onClick={() => goTab("milk")}><div className="li-ic"><Icon name="milk" /></div><div className="li-t"><b>Daily milk records</b><span>AM/PM entry, totals & charts</span></div><span className="chev"><Icon name="chev" /></span></button>
+          <button className="li" onClick={() => goTab("health")}><div className="li-ic"><Icon name="steth" /></div><div className="li-t"><b>Health & vet</b><span>Vaccinations, deworming, dipping & drug store</span></div><span className="chev"><Icon name="chev" /></span></button>
           <button className="li" onClick={() => setSheet({ kind: "census" })}><div className="li-ic"><Icon name="refresh" /></div><div className="li-t"><b>Monthly census</b><span>{census === `${todayD().getFullYear()}-${todayD().getMonth()}` ? "Confirmed this month" : "Due now"}</span></div><span className="chev"><Icon name="chev" /></span></button>
           <button className="li" onClick={toggleTheme}><div className="li-ic"><Icon name="gear" /></div><div className="li-t"><b>Appearance</b><span>Toggle light / dark</span></div><span className="chev"><Icon name="chev" /></span></button>
           <button className="li" onClick={() => doSignOut()}><div className="li-ic"><Icon name="logout" /></div><div className="li-t"><b>Sign out</b><span>End this session</span></div><span className="chev"><Icon name="chev" /></span></button>
@@ -322,6 +338,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
   const titles: Record<Tab, [string, string]> = {
     home: ["Good day", `${farmName} at a glance`], herd: ["Livestock", "Dairy herd & individual records"],
     milk: ["Daily milk", "AM/PM records, totals & reports"],
+    health: ["Health & vet", "Treatments, reminders & drug store"],
     alerts: ["Alerts", `${urgent.length} need attention today`], calendar: ["Calendar", "Upcoming tasks & reminders"], more: ["More", "Account, modules & settings"],
   };
 
@@ -332,7 +349,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
       <aside className="sidebar">
         <div className="sb-brand"><div className="logo"><Icon name="leaf" /></div><div><b>Papraz</b><span>Farm OS</span></div></div>
         <nav className="sb-nav">
-          {(([["home", "Home", "home"], ["herd", "Herd", "cow"], ["milk", "Milk", "milk"], ["alerts", "Alerts", "bell"], ["calendar", "Calendar", "cal"], ["more", "More", "menu"]]) as [Tab, string, string][]).map(([k, l, ic]) => (
+          {(([["home", "Home", "home"], ["herd", "Herd", "cow"], ["milk", "Milk", "milk"], ["health", "Health", "steth"], ["alerts", "Alerts", "bell"], ["calendar", "Calendar", "cal"], ["more", "More", "menu"]]) as [Tab, string, string][]).map(([k, l, ic]) => (
             <button key={k} className={tab === k && !detail ? "on" : ""} onClick={() => goTab(k)}>
               <Icon name={ic} /><span>{l}</span>{k === "alerts" && urgent.length > 0 && <i className="sb-badge">{urgent.length}</i>}
             </button>
@@ -371,7 +388,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
 
         <div className="scroll" ref={scrollRef} onScroll={(e) => setScrolled((e.target as HTMLDivElement).scrollTop > 6)}>
           {detail && detailAnimal ? <Detail animal={detailAnimal} canEdit={canEdit} openActions={() => setSheet({ kind: "actions", animalId: detail! })} openEdit={() => setSheet({ kind: "edit", animalId: detail! })} /> :
-            tab === "home" ? Home : tab === "herd" ? Herd : tab === "milk" ? <MilkRecords animals={animals} canEdit={canEdit} toast={showToast} /> : tab === "alerts" ? Alerts : tab === "calendar" ? Calendar : More}
+            tab === "home" ? Home : tab === "herd" ? Herd : tab === "milk" ? <MilkRecords animals={animals} canEdit={canEdit} toast={showToast} /> : tab === "health" ? <HealthVet animals={animals} health={health} drugs={drugs} canEdit={canEdit} busy={busy} commit={mut} toast={showToast} /> : tab === "alerts" ? Alerts : tab === "calendar" ? Calendar : More}
         </div>
 
         {canEdit && !detail && tab === "herd" && <button className="fab" onClick={() => setSheet({ kind: "edit" })}><Icon name="plus" /></button>}

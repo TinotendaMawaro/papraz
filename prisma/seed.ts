@@ -68,7 +68,9 @@ async function main() {
     });
   }
 
-  // Clean reseed of the herd
+  // Clean reseed of the herd (also clears herd-wide health records & drug store)
+  await prisma.healthRecord.deleteMany({ where: { farmId: FARM_ID } });
+  await prisma.drugStock.deleteMany({ where: { farmId: FARM_ID } });
   await prisma.animal.deleteMany({ where: { farmId: FARM_ID } });
 
   for (const s of HERD) {
@@ -120,7 +122,37 @@ async function main() {
   }
   await prisma.milkRecord.createMany({ data: milkData });
 
-  console.log(`Seeded Green Valley Dairy · ${HERD.length} animals · ${milkData.length} milk records · 3 users (password: papraz123)`);
+  // Drug & vaccine store
+  const drugs: Prisma.DrugStockCreateManyInput[] = [
+    { farmId: FARM_ID, name: "Foot & Mouth vaccine", category: "Vaccine", unit: "doses", qty: 40, reorder: 15 },
+    { farmId: FARM_ID, name: "Lumpy Skin vaccine", category: "Vaccine", unit: "doses", qty: 8, reorder: 10 }, // low
+    { farmId: FARM_ID, name: "Albendazole (dewormer)", category: "Dewormer", unit: "ml", qty: 1200, reorder: 300 },
+    { farmId: FARM_ID, name: "Amitraz dip concentrate", category: "Dip / spray", unit: "L", qty: 2, reorder: 3 }, // low
+    { farmId: FARM_ID, name: "Oxytetracycline LA", category: "Antibiotic", unit: "ml", qty: 500, reorder: 150 },
+    { farmId: FARM_ID, name: "Calcium borogluconate", category: "Mineral", unit: "bottles", qty: 6, reorder: 4 },
+  ];
+  await prisma.drugStock.createMany({ data: drugs });
+
+  // Health & vet records — some overdue, some upcoming, some logged
+  const byTag = Object.fromEntries((await prisma.animal.findMany({ where: { farmId: FARM_ID } })).map((a) => [a.tag, a.id]));
+  const health = ([
+    // Whole-herd dipping every 14 days — next due in 2 days
+    { farmId: FARM_ID, date: ago(12), kind: "dipping", product: "Amitraz", scope: "Whole herd", dose: "1:500", cost: 18, nextDue: ago(-2) },
+    // Deworming every 90 days — overdue by 5 days
+    { farmId: FARM_ID, date: ago(95), kind: "deworming", product: "Albendazole", scope: "Whole herd", dose: "10 ml/head", cost: 60, nextDue: ago(5) },
+    // FMD vaccination — upcoming in 12 days
+    { farmId: FARM_ID, date: ago(168), kind: "vaccination", product: "Foot & Mouth", scope: "Whole herd", cost: 120, vet: "Dr. Moyo", nextDue: ago(-12) },
+    // A vet visit logged (no schedule)
+    { farmId: FARM_ID, date: ago(7), kind: "vet_visit", product: null, scope: "Whole herd", cost: 90, vet: "Dr. Moyo", note: "Routine herd health check" },
+    // Individual treatment on A077 (mastitis)
+    { farmId: FARM_ID, animalId: byTag["A077"], date: ago(3), kind: "treatment", product: "Oxytetracycline LA", dose: "20 ml", cost: 25, vet: "Dr. Moyo", note: "Mild mastitis — LH quarter" },
+    // A121 lumpy skin vaccination due soon
+    { farmId: FARM_ID, animalId: byTag["A121"], date: ago(170), kind: "vaccination", product: "Lumpy Skin", dose: "2 ml", cost: 8, nextDue: ago(-5) },
+  ] as Prisma.HealthRecordCreateManyInput[]).filter((h) => h.animalId !== undefined || h.scope);
+
+  await prisma.healthRecord.createMany({ data: health });
+
+  console.log(`Seeded Green Valley Dairy · ${HERD.length} animals · ${milkData.length} milk records · ${drugs.length} drugs · ${health.length} health records · 3 users (password: papraz123)`);
 }
 
 main()

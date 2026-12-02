@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import type { Animal, GroupKey } from "@/lib/livestock";
+import type { Animal, GroupKey, HealthRec, DrugRec, HealthKind } from "@/lib/livestock";
+
+export type FarmData = { animals: Animal[]; census: string | null; health: HealthRec[]; drugs: DrugRec[] };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 // @db.Date comes back as a UTC-midnight Date — format with UTC getters so it never drifts a day.
@@ -36,17 +38,40 @@ export function toDTO(a: DbAnimal): Animal {
   };
 }
 
-export async function getFarmData(farmId: string) {
-  const [animals, census] = await Promise.all([
+export async function getFarmData(farmId: string): Promise<FarmData> {
+  const [animals, census, health, drugs] = await Promise.all([
     prisma.animal.findMany({
       where: { farmId },
       include: { pd: true, events: { orderBy: { date: "asc" } } },
       orderBy: [{ tag: "asc" }],
     }),
     prisma.census.findMany({ where: { farmId }, orderBy: { confirmedAt: "desc" }, take: 1 }),
+    prisma.healthRecord.findMany({
+      where: { farmId },
+      include: { animal: { select: { tag: true } } },
+      orderBy: { date: "desc" },
+    }),
+    prisma.drugStock.findMany({ where: { farmId }, orderBy: { name: "asc" } }),
   ]);
   return {
     animals: (animals as unknown as DbAnimal[]).map(toDTO),
     census: census[0]?.period ?? null,
+    health: health.map((h): HealthRec => ({
+      id: h.id,
+      animalId: h.animalId,
+      animalTag: (h as any).animal?.tag ?? null,
+      date: toISO(h.date)!,
+      kind: h.kind as HealthKind,
+      product: h.product,
+      scope: h.scope,
+      dose: h.dose,
+      cost: h.cost,
+      nextDue: toISO(h.nextDue),
+      vet: h.vet,
+      note: h.note,
+    })),
+    drugs: drugs.map((g): DrugRec => ({
+      id: g.id, name: g.name, category: g.category, unit: g.unit, qty: g.qty, reorder: g.reorder, note: g.note,
+    })),
   };
 }

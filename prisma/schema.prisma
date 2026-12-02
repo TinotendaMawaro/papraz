@@ -36,6 +36,14 @@ enum PdResult {
   negative
 }
 
+enum HealthKind {
+  vet_visit
+  vaccination
+  deworming
+  dipping
+  treatment
+}
+
 model Farm {
   id        String   @id @default(cuid())
   name      String
@@ -81,6 +89,7 @@ model Animal {
   pd           PdRecord[]
   events       Event[]
   milk         MilkRecord[]
+  health       HealthRecord[]
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
@@ -124,6 +133,40 @@ model MilkRecord {
 
   @@unique([animalId, date])
   @@index([farmId, date])
+}
+
+model HealthRecord {
+  id        String     @id @default(cuid())
+  farmId    String
+  animalId  String?
+  animal    Animal?    @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  date      DateTime   @db.Date
+  kind      HealthKind
+  product   String? // vaccine / drug / dip chemical
+  scope     String? // human label: "Whole herd", "Milking group", or an animal tag
+  dose      String?
+  cost      Float      @default(0)
+  nextDue   DateTime?  @db.Date // next scheduled occurrence for recurring protocols
+  vet       String?
+  note      String?    @db.Text
+  createdAt DateTime   @default(now())
+
+  @@index([farmId, date])
+  @@index([animalId])
+}
+
+model DrugStock {
+  id        String   @id @default(cuid())
+  farmId    String
+  name      String
+  category  String? // antibiotic / vaccine / dewormer / dip / other
+  unit      String   @default("units")
+  qty       Float    @default(0)
+  reorder   Float    @default(0)
+  note      String?
+  updatedAt DateTime @updatedAt
+
+  @@index([farmId])
 }
 
 model Census {

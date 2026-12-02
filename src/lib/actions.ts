@@ -211,6 +211,97 @@ export async function saveMilkDay(dateISO: string, entries: { animalId: string; 
   return loadMilk(dateISO.slice(0, 7));
 }
 
+// ---------- Health & Vet ----------
+
+export async function addHealth(input: {
+  date: string; kind: "vet_visit" | "vaccination" | "deworming" | "dipping" | "treatment";
+  animalId?: string; scope?: string; product?: string; dose?: string;
+  cost?: number; vet?: string; note?: string; nextDue?: string;
+}) {
+  const { farmId } = await manager();
+  let animalTag: string | null = null;
+  if (input.animalId) {
+    const a = await owned(farmId, input.animalId);
+    animalTag = a.tag;
+  }
+  await prisma.healthRecord.create({
+    data: {
+      farmId,
+      animalId: input.animalId || null,
+      date: dbDate(input.date)!,
+      kind: input.kind as any,
+      product: input.product?.trim() || null,
+      scope: input.animalId ? animalTag : input.scope?.trim() || "Whole herd",
+      dose: input.dose?.trim() || null,
+      cost: Number.isFinite(input.cost) ? Math.max(0, input.cost!) : 0,
+      vet: input.vet?.trim() || null,
+      note: input.note?.trim() || null,
+      nextDue: dbDate(input.nextDue),
+    },
+  });
+  if (input.animalId) {
+    await prisma.event.create({
+      data: { animalId: input.animalId, date: dbDate(input.date)!, type: "Health",
+        note: `${input.kind.replace("_", " ")}${input.product ? ` · ${input.product}` : ""}` },
+    });
+  }
+  return result(farmId);
+}
+
+export async function deleteHealth(id: string) {
+  const { farmId } = await manager();
+  const rec = await prisma.healthRecord.findFirst({ where: { id, farmId } });
+  if (!rec) throw new Error("Record not found");
+  await prisma.healthRecord.delete({ where: { id } });
+  return result(farmId);
+}
+
+// Mark a scheduled protocol done today and roll its next-due forward by `intervalDays`.
+export async function completeHealth(id: string, intervalDays: number) {
+  const { farmId } = await manager();
+  const rec = await prisma.healthRecord.findFirst({ where: { id, farmId } });
+  if (!rec) throw new Error("Record not found");
+  const next = intervalDays > 0 ? dbDate(toISO(new Date(Date.now() + intervalDays * 86400000))!) : null;
+  await prisma.healthRecord.update({ where: { id }, data: { date: dbDate(todayISO())!, nextDue: next } });
+  return result(farmId);
+}
+
+export async function saveDrug(input: {
+  id?: string; name: string; category?: string; unit?: string; qty: number; reorder?: number; note?: string;
+}) {
+  const { farmId } = await manager();
+  const name = input.name.trim();
+  if (!name) throw new Error("Drug name is required");
+  const data = {
+    name, category: input.category?.trim() || null, unit: input.unit?.trim() || "units",
+    qty: Math.max(0, input.qty || 0), reorder: Math.max(0, input.reorder || 0), note: input.note?.trim() || null,
+  };
+  if (input.id) {
+    const ex = await prisma.drugStock.findFirst({ where: { id: input.id, farmId } });
+    if (!ex) throw new Error("Item not found");
+    await prisma.drugStock.update({ where: { id: input.id }, data });
+  } else {
+    await prisma.drugStock.create({ data: { farmId, ...data } });
+  }
+  return result(farmId);
+}
+
+export async function adjustDrug(id: string, delta: number) {
+  const { farmId } = await manager();
+  const ex = await prisma.drugStock.findFirst({ where: { id, farmId } });
+  if (!ex) throw new Error("Item not found");
+  await prisma.drugStock.update({ where: { id }, data: { qty: Math.max(0, ex.qty + delta) } });
+  return result(farmId);
+}
+
+export async function deleteDrug(id: string) {
+  const { farmId } = await manager();
+  const ex = await prisma.drugStock.findFirst({ where: { id, farmId } });
+  if (!ex) throw new Error("Item not found");
+  await prisma.drugStock.delete({ where: { id } });
+  return result(farmId);
+}
+
 export async function confirmCensus() {
   const { farmId } = await manager();
   const period = censusKeyNow();

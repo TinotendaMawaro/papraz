@@ -27,6 +27,44 @@ export type Animal = {
   events: Evt[];
 };
 
+export type HealthKind = "vet_visit" | "vaccination" | "deworming" | "dipping" | "treatment";
+export type HealthRec = {
+  id: string;
+  animalId: string | null;
+  animalTag: string | null;
+  date: string;
+  kind: HealthKind;
+  product: string | null;
+  scope: string | null;
+  dose: string | null;
+  cost: number;
+  nextDue: string | null;
+  vet: string | null;
+  note: string | null;
+};
+export type DrugRec = {
+  id: string;
+  name: string;
+  category: string | null;
+  unit: string;
+  qty: number;
+  reorder: number;
+  note: string | null;
+};
+
+export const HEALTH_KINDS: Record<HealthKind, { label: string; short: string; icon: string; color: string }> = {
+  vet_visit:   { label: "Vet visit",      short: "Vet",      icon: "steth",   color: "var(--info)" },
+  vaccination: { label: "Vaccination",    short: "Vaccine",  icon: "syringe", color: "var(--primary)" },
+  deworming:   { label: "Deworming",      short: "Dewormer", icon: "pill",    color: "var(--accent)" },
+  dipping:     { label: "Dipping / spray", short: "Dipping", icon: "drop",    color: "var(--g-dry)" },
+  treatment:   { label: "Treatment",      short: "Treat",    icon: "cross",   color: "var(--warn)" },
+};
+export const healthKinds = Object.keys(HEALTH_KINDS) as HealthKind[];
+// Default recurrence (days) used to pre-fill the next-due date when scheduling a protocol.
+export const HEALTH_INTERVAL: Record<HealthKind, number> = {
+  vaccination: 180, deworming: 90, dipping: 14, vet_visit: 0, treatment: 0,
+};
+
 export type Priority = "crit" | "warn" | "info" | "good";
 export type Alert = {
   animalId: string | null;
@@ -119,7 +157,7 @@ export const isCalf = (a: Animal) =>
   !!a.dob && (todayD().getTime() - parseD(a.dob).getTime()) / DAY < 120 &&
   (a.group === "calf_pen" || a.group === "weaners");
 
-export function buildAlerts(animals: Animal[], censusKey: string | null): Alert[] {
+export function buildAlerts(animals: Animal[], censusKey: string | null, health: HealthRec[] = [], drugs: DrugRec[] = []): Alert[] {
   const out: Alert[] = [];
   const push = (a: Animal | null, o: Omit<Alert, "animalId" | "animalTag" | "due">) =>
     out.push({ ...o, animalId: a?.id ?? null, animalTag: a?.tag ?? null, due: daysUntil(parseD(o.date)) });
@@ -168,6 +206,31 @@ export function buildAlerts(animals: Animal[], censusKey: string | null): Alert[
       if (!a.flags.weaned && daysUntil(d.wean) <= 7)
         push(a, { type: "wean", icon: "milk", date: iso(d.wean), title: `Wean calf ${a.tag}`, desc: "12 weeks old", priority: daysUntil(d.wean) < 0 ? "warn" : "info", action: "wean" });
     }
+  }
+
+  // Health & vet schedule — surface next-due vaccinations, dewormings, dippings, re-checks.
+  for (const h of health) {
+    if (!h.nextDue) continue;
+    const n = daysUntil(parseD(h.nextDue));
+    if (n > 21) continue; // only surface within 3 weeks of, or past, due
+    const k = HEALTH_KINDS[h.kind];
+    const who = h.animalTag ? h.animalTag : h.scope || "Whole herd";
+    push(h.animalId ? ({ id: h.animalId, tag: h.animalTag } as any) : null, {
+      type: "health", icon: k.icon, date: h.nextDue,
+      title: `${k.label} due · ${who}`,
+      desc: h.product ? `${h.product}${h.dose ? ` · ${h.dose}` : ""}` : k.label,
+      priority: n < 0 ? "crit" : n <= 7 ? "warn" : "info", action: "health",
+    });
+  }
+  // Drug store — flag items at or below their reorder level.
+  for (const g of drugs) {
+    if (g.reorder <= 0 || g.qty > g.reorder) continue;
+    out.push({
+      animalId: null, animalTag: null, type: "stock", icon: "box", date: iso(todayD()), due: 0,
+      title: `Reorder ${g.name}`,
+      desc: `${g.qty} ${g.unit} left · reorder at ${g.reorder}`,
+      priority: g.qty <= 0 ? "crit" : "warn", action: "health",
+    });
   }
 
   const T = todayD();
