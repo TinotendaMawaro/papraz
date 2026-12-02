@@ -8,7 +8,7 @@ export async function login(_prev: string | undefined, formData: FormData): Prom
     await signIn("credentials", {
       email: formData.get("email"),
       password: formData.get("password"),
-      redirectTo: "/",
+      redirectTo: "/?welcome=1",
     });
   } catch (e) {
     if (e instanceof AuthError) return "Invalid email or password";
