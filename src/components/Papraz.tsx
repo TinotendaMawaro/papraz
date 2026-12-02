@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import MilkRecords from "@/components/MilkRecords";
 import HealthVet from "@/components/HealthVet";
 import NutritionFeed from "@/components/NutritionFeed";
+import MilkQuality from "@/components/MilkQuality";
 import * as act from "@/lib/actions";
 import { doSignOut } from "@/lib/session-actions";
 import {
@@ -15,7 +16,7 @@ import {
 type Role = "MANAGER" | "CEO" | "VIEWER";
 type FarmData = { animals: Animal[]; census: string | null; health: HealthRec[]; drugs: DrugRec[]; feeds: FeedItem[] };
 type Props = { user: { name: string; email: string; role: Role }; farmName: string; initial: FarmData };
-type Tab = "home" | "herd" | "milk" | "health" | "feed" | "alerts" | "calendar" | "more";
+type Tab = "home" | "herd" | "milk" | "quality" | "health" | "feed" | "alerts" | "calendar" | "more";
 type Sheet = { kind: string; animalId?: string } | null;
 type Toast = { msg: string; kind: "good" | "warn" | "info" } | null;
 
@@ -180,6 +181,12 @@ export default function Papraz({ user, farmName, initial }: Props) {
         <span className="chev"><Icon name="chev" /></span>
       </button>
 
+      <button className="grp rise" style={{ animationDelay: ".085s" }} onClick={() => goTab("quality")}>
+        <div className="grp-ic" style={{ background: "var(--g-dry)" }}><Icon name="drop" /></div>
+        <div className="grp-main"><div className="n">Milk quality</div><div className="s">SCC cell counts & milk composition</div></div>
+        <span className="chev"><Icon name="chev" /></span>
+      </button>
+
       <button className="grp rise" style={{ animationDelay: ".09s" }} onClick={() => goTab("health")}>
         <div className="grp-ic" style={{ background: "var(--info-weak)", color: "var(--info)" }}><Icon name="steth" /></div>
         <div className="grp-main"><div className="n">Health & vet</div><div className="s">{healthDue ? `${healthDue} due soon · ` : ""}vaccinations, deworming, dipping & drug store</div></div>
@@ -325,6 +332,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
         <div className="card lgrp">
           <div className="li"><div className="li-ic"><Icon name="cow" /></div><div className="li-t"><b>{total} animals on record</b><span>{milking.length} milking · {pregnant} in-calf</span></div></div>
           <button className="li" onClick={() => goTab("milk")}><div className="li-ic"><Icon name="milk" /></div><div className="li-t"><b>Daily milk records</b><span>AM/PM entry, totals & charts</span></div><span className="chev"><Icon name="chev" /></span></button>
+          <button className="li" onClick={() => goTab("quality")}><div className="li-ic"><Icon name="drop" /></div><div className="li-t"><b>Milk quality</b><span>SCC cell counts & composition</span></div><span className="chev"><Icon name="chev" /></span></button>
           <button className="li" onClick={() => goTab("health")}><div className="li-ic"><Icon name="steth" /></div><div className="li-t"><b>Health & vet</b><span>Vaccinations, deworming, dipping & drug store</span></div><span className="chev"><Icon name="chev" /></span></button>
           <button className="li" onClick={() => goTab("feed")}><div className="li-ic"><Icon name="wheat" /></div><div className="li-t"><b>Nutrition & feed</b><span>Daily rations, stock balance & feed store</span></div><span className="chev"><Icon name="chev" /></span></button>
           <button className="li" onClick={() => setSheet({ kind: "census" })}><div className="li-ic"><Icon name="refresh" /></div><div className="li-t"><b>Monthly census</b><span>{census === `${todayD().getFullYear()}-${todayD().getMonth()}` ? "Confirmed this month" : "Due now"}</span></div><span className="chev"><Icon name="chev" /></span></button>
@@ -348,6 +356,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
   const titles: Record<Tab, [string, string]> = {
     home: ["Good day", `${farmName} at a glance`], herd: ["Livestock", "Dairy herd & individual records"],
     milk: ["Daily milk", "AM/PM records, totals & reports"],
+    quality: ["Milk quality", "SCC cell counts & composition"],
     health: ["Health & vet", "Treatments, reminders & drug store"],
     feed: ["Nutrition & feed", "Daily rations & feed stock"],
     alerts: ["Alerts", `${urgent.length} need attention today`], calendar: ["Calendar", "Upcoming tasks & reminders"], more: ["More", "Account, modules & settings"],
@@ -360,7 +369,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
       <aside className="sidebar">
         <div className="sb-brand"><div className="logo"><Icon name="leaf" /></div><div><b>Papraz</b><span>Farm OS</span></div></div>
         <nav className="sb-nav">
-          {(([["home", "Home", "home"], ["herd", "Herd", "cow"], ["milk", "Milk", "milk"], ["health", "Health", "steth"], ["feed", "Feed", "wheat"], ["alerts", "Alerts", "bell"], ["calendar", "Calendar", "cal"], ["more", "More", "menu"]]) as [Tab, string, string][]).map(([k, l, ic]) => (
+          {(([["home", "Home", "home"], ["herd", "Herd", "cow"], ["milk", "Milk", "milk"], ["quality", "Quality", "drop"], ["health", "Health", "steth"], ["feed", "Feed", "wheat"], ["alerts", "Alerts", "bell"], ["calendar", "Calendar", "cal"], ["more", "More", "menu"]]) as [Tab, string, string][]).map(([k, l, ic]) => (
             <button key={k} className={tab === k && !detail ? "on" : ""} onClick={() => goTab(k)}>
               <Icon name={ic} /><span>{l}</span>{k === "alerts" && urgent.length > 0 && <i className="sb-badge">{urgent.length}</i>}
             </button>
@@ -399,7 +408,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
 
         <div className="scroll" ref={scrollRef} onScroll={(e) => setScrolled((e.target as HTMLDivElement).scrollTop > 6)}>
           {detail && detailAnimal ? <Detail animal={detailAnimal} canEdit={canEdit} openActions={() => setSheet({ kind: "actions", animalId: detail! })} openEdit={() => setSheet({ kind: "edit", animalId: detail! })} /> :
-            tab === "home" ? Home : tab === "herd" ? Herd : tab === "milk" ? <MilkRecords animals={animals} canEdit={canEdit} toast={showToast} /> : tab === "health" ? <HealthVet animals={animals} health={health} drugs={drugs} canEdit={canEdit} busy={busy} commit={mut} toast={showToast} /> : tab === "feed" ? <NutritionFeed feeds={feeds} canEdit={canEdit} busy={busy} commit={mut} toast={showToast} onFeeds={setFeeds} /> : tab === "alerts" ? Alerts : tab === "calendar" ? Calendar : More}
+            tab === "home" ? Home : tab === "herd" ? Herd : tab === "milk" ? <MilkRecords animals={animals} canEdit={canEdit} toast={showToast} /> : tab === "quality" ? <MilkQuality animals={animals} canEdit={canEdit} toast={showToast} /> : tab === "health" ? <HealthVet animals={animals} health={health} drugs={drugs} canEdit={canEdit} busy={busy} commit={mut} toast={showToast} /> : tab === "feed" ? <NutritionFeed feeds={feeds} canEdit={canEdit} busy={busy} commit={mut} toast={showToast} onFeeds={setFeeds} /> : tab === "alerts" ? Alerts : tab === "calendar" ? Calendar : More}
         </div>
 
         {canEdit && !detail && tab === "herd" && <button className="fab" onClick={() => setSheet({ kind: "edit" })}><Icon name="plus" /></button>}

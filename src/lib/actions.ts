@@ -388,6 +388,61 @@ export async function saveFeedDay(
   return { feeds, logs };
 }
 
+// ---------- Milk quality (SCC + composition) ----------
+
+export type SccRow = { animalId: string; year: number; month: number; scc: number };
+export type CompRow = { id: string; date: string; fat: number; protein: number; lactose: number; snf: number; note: string | null };
+
+export async function loadQuality(year: number): Promise<{ scc: SccRow[]; comp: CompRow[] }> {
+  const { farmId } = await ctx();
+  const start = new Date(Date.UTC(year, 0, 1));
+  const end = new Date(Date.UTC(year + 1, 0, 1));
+  const [scc, comp] = await Promise.all([
+    prisma.sccRecord.findMany({ where: { farmId, year } }),
+    prisma.compositionRecord.findMany({ where: { farmId, date: { gte: start, lt: end } }, orderBy: { date: "asc" } }),
+  ]);
+  return {
+    scc: scc.map((r) => ({ animalId: r.animalId, year: r.year, month: r.month, scc: r.scc })),
+    comp: comp.map((c) => ({ id: c.id, date: toISO(c.date)!, fat: c.fat, protein: c.protein, lactose: c.lactose, snf: c.snf, note: c.note })),
+  };
+}
+
+export async function saveScc(year: number, month: number, entries: { animalId: string; scc: number }[]) {
+  const { farmId } = await manager();
+  const owned = new Set(
+    (await prisma.animal.findMany({ where: { farmId, id: { in: entries.map((e) => e.animalId) } }, select: { id: true } })).map((a) => a.id)
+  );
+  for (const e of entries) {
+    if (!owned.has(e.animalId)) continue;
+    const scc = Number.isFinite(e.scc) ? Math.max(0, Math.round(e.scc)) : 0;
+    await prisma.sccRecord.upsert({
+      where: { animalId_year_month: { animalId: e.animalId, year, month } },
+      create: { animalId: e.animalId, farmId, year, month, scc },
+      update: { scc },
+    });
+  }
+  return loadQuality(year);
+}
+
+export async function addComposition(input: { date: string; fat: number; protein: number; lactose: number; snf?: number; note?: string }) {
+  const { farmId } = await manager();
+  const d = dbDate(input.date);
+  if (!d) throw new Error("Sample date is required");
+  const n = (v: number | undefined) => (Number.isFinite(v) ? Math.max(0, v!) : 0);
+  await prisma.compositionRecord.create({
+    data: { farmId, date: d, fat: n(input.fat), protein: n(input.protein), lactose: n(input.lactose), snf: n(input.snf), note: input.note?.trim() || null },
+  });
+  return loadQuality(d.getUTCFullYear());
+}
+
+export async function deleteComposition(id: string) {
+  const { farmId } = await manager();
+  const rec = await prisma.compositionRecord.findFirst({ where: { id, farmId } });
+  if (!rec) throw new Error("Record not found");
+  await prisma.compositionRecord.delete({ where: { id } });
+  return loadQuality(rec.date.getUTCFullYear());
+}
+
 export async function confirmCensus() {
   const { farmId } = await manager();
   const period = censusKeyNow();

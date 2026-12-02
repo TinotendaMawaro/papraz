@@ -62,6 +62,19 @@ export type FeedItem = {
 };
 export const FEED_CATEGORIES = ["Concentrate", "Roughage", "Mineral / lick", "Other"];
 
+// Somatic cell count thresholds (thousands cells/ml).
+export const SCC_WARN = 200; // subclinical mastitis risk
+export const SCC_HIGH = 400; // high — likely penalty / treat
+export const sccLevel = (scc: number): "ok" | "warn" | "high" =>
+  scc <= 0 ? "ok" : scc >= SCC_HIGH ? "high" : scc >= SCC_WARN ? "warn" : "ok";
+// Target bands for milk composition (%), used to tint entries.
+export const COMP_TARGET = {
+  fat: { min: 3.5, label: "Butterfat" },
+  protein: { min: 3.2, label: "Protein" },
+  lactose: { min: 4.5, label: "Lactose" },
+  snf: { min: 8.5, label: "SNF" },
+};
+
 export const HEALTH_KINDS: Record<HealthKind, { label: string; short: string; icon: string; color: string }> = {
   vet_visit:   { label: "Vet visit",      short: "Vet",      icon: "steth",   color: "var(--info)" },
   vaccination: { label: "Vaccination",    short: "Vaccine",  icon: "syringe", color: "var(--primary)" },

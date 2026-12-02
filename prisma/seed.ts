@@ -73,6 +73,8 @@ async function main() {
   await prisma.drugStock.deleteMany({ where: { farmId: FARM_ID } });
   await prisma.feedLog.deleteMany({ where: { farmId: FARM_ID } });
   await prisma.feedItem.deleteMany({ where: { farmId: FARM_ID } });
+  await prisma.sccRecord.deleteMany({ where: { farmId: FARM_ID } });
+  await prisma.compositionRecord.deleteMany({ where: { farmId: FARM_ID } });
   await prisma.animal.deleteMany({ where: { farmId: FARM_ID } });
 
   for (const s of HERD) {
@@ -182,7 +184,35 @@ async function main() {
     await prisma.feedItem.update({ where: { id: item.id }, data: { qty: Math.round(opening * 10) / 10 } });
   }
 
-  console.log(`Seeded Green Valley Dairy · ${HERD.length} animals · ${milkData.length} milk records · ${drugs.length} drugs · ${health.length} health records · ${feedCount} feeds · ${logCount} feed logs · 3 users (password: papraz123)`);
+  // Milk quality — SCC per cow (Jan → current month) + weekly composition samples
+  const year = base.getUTCFullYear();
+  const upToMonth = base.getUTCMonth() + 1; // 1-based
+  const lactating = await prisma.animal.findMany({ where: { farmId: FARM_ID, group: { in: ["milking", "dry"] } } });
+  const sccData: Prisma.SccRecordCreateManyInput[] = [];
+  lactating.forEach((cow, idx) => {
+    // Give a couple of cows a persistently higher cell count.
+    const chronic = idx % 7 === 0;
+    for (let m = 1; m <= upToMonth; m++) {
+      const bump = chronic ? 260 : 0;
+      const spike = Math.random() < 0.12 ? 220 : 0;
+      const scc = Math.max(40, Math.round(90 + bump + spike + (Math.random() * 120 - 60)));
+      sccData.push({ animalId: cow.id, farmId: FARM_ID, year, month: m, scc });
+    }
+  });
+  await prisma.sccRecord.createMany({ data: sccData });
+
+  const compData: Prisma.CompositionRecordCreateManyInput[] = [];
+  const yearStart = new Date(Date.UTC(year, 0, 1));
+  for (let dt = new Date(yearStart); dt <= base; dt.setUTCDate(dt.getUTCDate() + 7)) {
+    const fat = Math.round((3.8 + Math.random() * 0.5) * 100) / 100;
+    const protein = Math.round((3.2 + Math.random() * 0.35) * 100) / 100;
+    const lactose = Math.round((4.6 + Math.random() * 0.25) * 100) / 100;
+    const snf = Math.round((8.6 + Math.random() * 0.35) * 100) / 100;
+    compData.push({ farmId: FARM_ID, date: new Date(dt), fat, protein, lactose, snf });
+  }
+  await prisma.compositionRecord.createMany({ data: compData });
+
+  console.log(`Seeded Green Valley Dairy · ${HERD.length} animals · ${milkData.length} milk records · ${drugs.length} drugs · ${health.length} health records · ${feedCount} feeds · ${logCount} feed logs · ${sccData.length} SCC · ${compData.length} composition · 3 users (password: papraz123)`);
 }
 
 main()

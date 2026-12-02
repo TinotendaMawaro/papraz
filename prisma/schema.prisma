@@ -90,6 +90,7 @@ model Animal {
   events       Event[]
   milk         MilkRecord[]
   health       HealthRecord[]
+  scc          SccRecord[]
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
@@ -198,6 +199,33 @@ model FeedLog {
   updatedAt  DateTime @updatedAt
 
   @@unique([feedItemId, date])
+  @@index([farmId, date])
+}
+
+model SccRecord {
+  id       String @id @default(cuid())
+  farmId   String
+  animalId String
+  animal   Animal @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  year     Int
+  month    Int // 1-12
+  scc      Int    @default(0) // thousands of cells / ml
+
+  @@unique([animalId, year, month])
+  @@index([farmId, year])
+}
+
+model CompositionRecord {
+  id        String   @id @default(cuid())
+  farmId    String
+  date      DateTime @db.Date
+  fat       Float    @default(0) // butterfat %
+  protein   Float    @default(0) // %
+  lactose   Float    @default(0) // %
+  snf       Float    @default(0) // solids-not-fat %
+  note      String?
+  createdAt DateTime @default(now())
+
   @@index([farmId, date])
 }
 
