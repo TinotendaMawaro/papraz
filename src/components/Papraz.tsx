@@ -26,6 +26,7 @@ const PILLARS = [
   { k: "profit", em: "📈", nm: "Profit", on: false }, { k: "risk", em: "🌦️", nm: "Risk", on: false },
   { k: "customers", em: "🤝", nm: "Customers", on: false }, { k: "finance", em: "🏦", nm: "Finance", on: false },
 ];
+const NAV: [Tab, string, string][] = [["home", "Home", "home"], ["herd", "Herd", "cow"], ["alerts", "Alerts", "bell"], ["calendar", "Calendar", "cal"], ["more", "More", "menu"]];
 
 const prClass = (p: string) => ({ crit: "p-crit", warn: "p-warn", info: "p-info", good: "p-good" }[p] || "p-info");
 const prIcColor = (p: string) => ({ crit: "var(--crit)", warn: "var(--warn)", info: "var(--info)", good: "var(--good)" }[p]!);
@@ -159,7 +160,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
 
       <div className="rise" style={{ animationDelay: ".1s" }}>
         <div className="sec-h"><h3>Needs attention</h3><a onClick={() => goTab("alerts")}>See all · {alerts.length}</a></div>
-        <div className="stack" style={{ gap: 9 }}>
+        <div className="stack cards" style={{ gap: 9 }}>
           {(urgent.length ? urgent : alerts).slice(0, 3).map(AlertLine)}
           {!alerts.length && <div className="empty"><Icon name="check" /><div>All clear — no tasks due</div></div>}
         </div>
@@ -207,7 +208,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
       {showGroups && (
         <div className="rise" style={{ animationDelay: ".08s" }}>
           <div className="sec-h"><h3>Groups</h3><span className="sub" style={{ margin: 0 }}>Tap to filter</span></div>
-          <div className="stack" style={{ gap: 9 }}>
+          <div className="stack cards" style={{ gap: 9 }}>
             {groupKeys.map((k) => (
               <button key={k} className="grp" onClick={() => setFilter(k)}>
                 <div className="grp-ic" style={{ background: GROUPS[k].color }}><Icon name={GROUPS[k].icon} /></div>
@@ -220,7 +221,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
       )}
       <div className="rise" style={{ animationDelay: ".12s" }}>
         {showGroups && <div className="sec-h"><h3>All animals</h3></div>}
-        <div className="stack" style={{ gap: 9 }}>
+        <div className="stack cards" style={{ gap: 9 }}>
           {herdList.length ? herdList.map(AnimalRow) : <div className="empty"><Icon name="cow" /><div>No animals match</div></div>}
         </div>
       </div>
@@ -237,7 +238,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
         {alerts.length ? order.filter((b) => buckets[b]).map((b, i) => (
           <div key={b} className="rise" style={{ animationDelay: `${i * 0.05}s` }}>
             <div className="sec-h"><h3>{b}</h3><span className="sub" style={{ margin: 0 }}>{buckets[b].length}</span></div>
-            <div className="stack" style={{ gap: 9 }}>{buckets[b].map(AlertLine)}</div>
+            <div className="stack cards" style={{ gap: 9 }}>{buckets[b].map(AlertLine)}</div>
           </div>
         )) : <div className="card pad rise"><div className="empty"><Icon name="check" /><div>You&apos;re all caught up — no tasks due</div></div></div>}
       </div>
@@ -254,7 +255,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
         {days.length ? days.map((k, i) => { const d = parseD(k); return (
           <div key={k} className="cal-day rise" style={{ animationDelay: `${Math.min(i * 0.04, 0.3)}s` }}>
             <div className="cal-date"><b>{d.getDate()} {MON[d.getMonth()]}</b><span>{DOW[d.getDay()]} · {rel(daysUntil(d))}</span></div>
-            <div className="stack" style={{ gap: 9 }}>{byDay[k].map(AlertLine)}</div>
+            <div className="stack cards" style={{ gap: 9 }}>{byDay[k].map(AlertLine)}</div>
           </div>
         ); }) : <div className="card pad rise"><div className="empty"><Icon name="cal" /><div>Nothing scheduled ahead</div></div></div>}
       </div>
@@ -262,7 +263,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
   })();
 
   const More = (
-    <div className="view stack">
+    <div className="view stack narrow">
       <div className="rise">
         <div className="sec-h"><h3>Signed in as</h3></div>
         <div className="role-opt on">
@@ -316,19 +317,23 @@ export default function Papraz({ user, farmName, initial }: Props) {
 
   return (
     <div className="shell">
-      <aside className="deskbrand">
-        <div className="db-logo"><Icon name="leaf" /></div>
-        <h2>Papraz</h2>
-        <p className="tag">The Farm Business Operating System. Your whole operation — livestock, money, stock and risk — in one place.</p>
-        <ul>
-          {PILLARS.map((p) => (
-            <li key={p.k} className={p.on ? "" : "soon"}>
-              <span className="pem">{p.em}</span>{p.nm}
-              <span className={p.on ? "tag-live" : "tag-soon"}>{p.on ? "Live" : "Soon"}</span>
-            </li>
+      <aside className="sidebar">
+        <div className="sb-brand"><div className="logo"><Icon name="leaf" /></div><div><b>Papraz</b><span>Farm OS</span></div></div>
+        <nav className="sb-nav">
+          {NAV.map(([k, l, ic]) => (
+            <button key={k} className={tab === k && !detail ? "on" : ""} onClick={() => goTab(k)}>
+              <Icon name={ic} /><span>{l}</span>{k === "alerts" && urgent.length > 0 && <i className="sb-badge">{urgent.length}</i>}
+            </button>
           ))}
-        </ul>
-        <div className="db-foot">{farmName} · signed in as {user.name || user.email}</div>
+        </nav>
+        <div className="sb-foot">
+          <div className="sb-user">
+            <div className="ri"><Icon name={ROLE_INFO[user.role].icon} /></div>
+            <div className="ut"><b>{user.name || ROLE_INFO[user.role].nm}</b><span>{ROLE_INFO[user.role].nm}</span></div>
+          </div>
+          <button className="sb-signout" onClick={() => doSignOut()}><Icon name="logout" /> Sign out</button>
+          <div className="sb-farm">{farmName}</div>
+        </div>
       </aside>
       <div className="app">
         <header className={"hdr" + (scrolled ? " scrolled" : "")}>
@@ -361,7 +366,7 @@ export default function Papraz({ user, farmName, initial }: Props) {
 
         {!detail && (
           <nav className="nav">
-            {([["home", "Home", "home"], ["herd", "Herd", "cow"], ["alerts", "Alerts", "bell"], ["calendar", "Calendar", "cal"], ["more", "More", "menu"]] as [Tab, string, string][]).map(([k, l, ic]) => (
+            {NAV.map(([k, l, ic]) => (
               <button key={k} className={tab === k ? "on" : ""} onClick={() => goTab(k)}>
                 <Icon name={ic} />{k === "alerts" && urgent.length > 0 && <i className="nbadge">{urgent.length}</i>}<span>{l}</span>
               </button>
@@ -418,7 +423,7 @@ function Detail({ animal: a, canEdit, openActions, openEdit }: { animal: Animal;
   const tl = buildTimeline(a, d);
   const acts = a.sex === "F" && a.group !== "bull";
   return (
-    <div className="view stack">
+    <div className="view stack narrow">
       <div className="a-hero rise" style={{ background: `linear-gradient(140deg, ${tagColor(a)}, color-mix(in srgb, ${tagColor(a)} 60%, #000))` }}>
         <div className="tagbig">{a.tag}{a.sex === "M" ? " ♂" : " ♀"}</div>
         <h2>{a.name || "Untagged " + g.short}</h2>
