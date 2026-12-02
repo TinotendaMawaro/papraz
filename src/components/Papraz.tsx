@@ -316,6 +316,20 @@ export default function Papraz({ user, farmName, initial }: Props) {
 
   return (
     <div className="shell">
+      <aside className="deskbrand">
+        <div className="db-logo"><Icon name="leaf" /></div>
+        <h2>Papraz</h2>
+        <p className="tag">The Farm Business Operating System. Your whole operation — livestock, money, stock and risk — in one place.</p>
+        <ul>
+          {PILLARS.map((p) => (
+            <li key={p.k} className={p.on ? "" : "soon"}>
+              <span className="pem">{p.em}</span>{p.nm}
+              <span className={p.on ? "tag-live" : "tag-soon"}>{p.on ? "Live" : "Soon"}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="db-foot">{farmName} · signed in as {user.name || user.email}</div>
+      </aside>
       <div className="app">
         <header className={"hdr" + (scrolled ? " scrolled" : "")}>
           {detail && detailAnimal ? (
